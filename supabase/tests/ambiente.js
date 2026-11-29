@@ -12,6 +12,7 @@ export const SUB = '00000000-0000-4000-a000-0000000000cc';
 const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz, last_sign_in_at timestamptz);
   create schema extensions;

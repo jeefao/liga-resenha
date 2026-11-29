@@ -1,4 +1,4 @@
-const APP_VERSION='7.11.0';
+const APP_VERSION='7.12.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -110,6 +110,10 @@ function traduzErro(e){
   if(/valor_invalido/.test(m))return 'valor inválido';
   if(/categoria_invalida/.test(m))return 'escolha a categoria';
   if(/fin_resumo|fin_lancar|fin_marcar/.test(m)&&/not find|PGRST202|does not exist/.test(m))return 'o Finanças ainda não foi instalado no servidor';
+  if(/nome_invalido/.test(m))return 'o nome precisa ter de 1 a 80 letras';
+  if(/sem_aparelho/.test(m))return 'ligue os avisos neste celular antes de testar';
+  if(/inscricao_invalida/.test(m))return 'o celular não informou os dados do aviso; tente de novo';
+  if(/muitos_aparelhos/.test(m))return 'já há 10 aparelhos com avisos ligados; desligue em algum deles';
   if(/aprove_antes/.test(m))return 'aprove o acesso da pessoa antes de torná-la administradora';
   if(/permissao_invalida/.test(m))return 'permissão desconhecida';
   if(/escolha_o_atleta/.test(m))return 'escolha o atleta do cadastro antes de aprovar';
@@ -398,6 +402,7 @@ function abrirAdministracao(){
   // quem só cuida das finanças entra direto nelas
   if(ehRestrito()&&!pode('placares')&&pode('financeiro_ver')){carregarLista();abrirFinancas();return}
   view='inicio';render();carregarLista();carregarAtletas();conferirPendentes();
+  if(location.hash==='#usuarios'){history.replaceState(null,'',location.pathname+location.search);abrirPeloAviso()}
 }
 async function entrarAtleta(ev){
   ev.preventDefault();
@@ -500,7 +505,71 @@ async function responderSenha(uid,aprovar){
 // o dono vê no botão Usuários quantas pessoas esperam aprovação
 function conferirPendentes(){if(ehDono()&&navigator.onLine)carregarAcessos()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='inicio')conferirPendentes()});
-function abrirUsuarios(){view='usuarios';render();carregarAcessos();carregarAtletas()}
+function abrirUsuarios(){view='usuarios';ADM_ABERTOS=new Set();render();carregarAcessos();carregarAtletas();verificarAvisos()}
+
+/* ---------- Avisos no celular do dono (notificação push) ---------- */
+// chave pública VAPID (a privada fica só no Vault do Supabase)
+const PUSH_PUBLICA='BE7uHYW3ybNCJKfyBtUyVZ0PKWEWJiCySRXGNaxyRejch7--iuzoxhaYFLZXNj9wRkhKTCw-nl7NZ1cmnlSbpyU';
+let AVISO={estado:'verificando',msg:''};
+const pushSuportado=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&location.protocol!=='file:';
+function chaveBytes(b64){const p='='.repeat((4-b64.length%4)%4),r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))}
+async function registroSW(){
+  const r=await Promise.race([navigator.serviceWorker.ready,new Promise((_,f)=>setTimeout(()=>f(new Error('sw_indisponivel')),8000))]);
+  return r;
+}
+function nomeAparelho(){const u=navigator.userAgent;return (/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Aparelho')+' • '+new Date().toLocaleDateString('pt-BR')}
+function mudarAviso(estado,msg=''){AVISO={estado,msg};if(view==='usuarios')render()}
+async function verificarAvisos(){
+  if(!pushSuportado())return mudarAviso(ehIOS()&&!appInstalado()?'instalar':'sem_suporte');
+  if(Notification.permission==='denied')return mudarAviso('bloqueado');
+  try{const reg=await registroSW(),sub=await reg.pushManager.getSubscription();mudarAviso(sub&&Notification.permission==='granted'?'ligado':'desligado')}
+  catch(e){mudarAviso('desligado')}
+}
+async function ligarAvisos(){
+  mudarAviso('trabalhando','Ligando os avisos…');
+  let sub=null;
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted')return mudarAviso(perm==='denied'?'bloqueado':'desligado',perm==='denied'?'':'Você não permitiu as notificações.');
+    const reg=await registroSW();
+    sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:chaveBytes(PUSH_PUBLICA)});
+    const j=sub.toJSON();
+    const {error}=await sb.rpc('push_registrar',{p_endpoint:j.endpoint,p_p256dh:j.keys&&j.keys.p256dh,p_auth:j.keys&&j.keys.auth,p_aparelho:nomeAparelho()});
+    if(error)throw error;
+    mudarAviso('ligado','Avisos ligados neste celular.');
+  }catch(e){
+    if(sub)sub.unsubscribe().catch(()=>{});
+    mudarAviso('desligado','Não foi possível ligar os avisos: '+(String(e&&e.message).includes('sw_indisponivel')?'o app ainda está carregando; tente de novo em alguns segundos':traduzErro(e)));
+  }
+}
+async function desligarAvisos(){
+  mudarAviso('trabalhando','Desligando…');
+  try{
+    const reg=await registroSW(),sub=await reg.pushManager.getSubscription();
+    if(sub){const {error}=await sb.rpc('push_remover',{p_endpoint:sub.endpoint});if(error)throw error;await sub.unsubscribe()}
+    mudarAviso('desligado','Avisos desligados neste celular.');
+  }catch(e){mudarAviso('ligado','Não foi possível desligar: '+traduzErro(e))}
+}
+async function testarAvisos(){
+  mudarAviso('trabalhando','Enviando aviso de teste…');
+  try{const {error}=await sb.rpc('push_testar');if(error)throw error;mudarAviso('ligado','Aviso de teste enviado. Deve chegar em alguns segundos.')}
+  catch(e){mudarAviso('ligado','Não foi possível enviar o teste: '+traduzErro(e))}
+}
+function renderAvisos(){
+  if(!ehDono())return '';
+  const e=AVISO.estado,msg=AVISO.msg?`<p class="muted" style="margin-top:8px" role="status">${esc(AVISO.msg)}</p>`:'';
+  let corpo;
+  if(e==='instalar')corpo='<p class="muted">No iPhone, os avisos só funcionam com o app instalado: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>, abra o app pelo ícone e volte aqui.</p>';
+  else if(e==='sem_suporte')corpo='<p class="muted">Este navegador não recebe avisos. No Android use o Chrome; no iPhone, o app instalado na Tela de Início.</p>';
+  else if(e==='bloqueado')corpo='<p class="muted">As notificações deste app estão bloqueadas no celular. Libere em Ajustes → Notificações (iPhone) ou nas configurações do site no Chrome (Android) e volte aqui.</p>';
+  else if(e==='verificando')corpo='<p class="muted">Verificando…</p>';
+  else corpo=`<p class="muted">${e==='ligado'?'Ligados: este celular avisa quando alguém pede acesso ao app ou pede uma senha nova.':'Receba um aviso neste celular quando alguém pedir acesso ao app ou pedir uma senha nova.'}</p>
+   <div class="panel-actions">${e==='ligado'?'<button class="secondary" onclick="testarAvisos()">Enviar aviso de teste</button><button class="ghost" onclick="desligarAvisos()">Desligar avisos</button>':`<button onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>🔔 Receber avisos neste celular</button>`}</div>`;
+  return `<section class="avisos-push"><h2>Avisos neste celular</h2>${corpo}${msg}</section>`;
+}
+// tocar no aviso abre a tela Usuários
+function abrirPeloAviso(){if(ehDono())abrirUsuarios()}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&ev.data.abrir==='usuarios')abrirPeloAviso()});
 // atleta sugerido: o já ligado, ou o do cadastro com o mesmo nome informado
 function atletaSugerido(a){if(a.atleta_id)return a.atleta_id;const n=normNome(a.nome_informado),x=atletas.find(t=>normNome(t.nome)===n||normNome(t.apelido||'')===n);return x?x.id:''}
 async function acaoAcesso(uid,status){
@@ -512,6 +581,17 @@ async function acaoAcesso(uid,status){
   ocupado=true;
   try{const {error}=await sb.rpc('definir_acesso',{p_user_id:uid,p_status:status,p_atleta_id:status==='aprovado'?atl:null});if(error)throw error;ocupado=false;await carregarAcessos()}
   catch(e){alert('Nada foi alterado: '+traduzErro(e))}finally{ocupado=false}
+}
+async function editarNomeAcesso(uid){
+  const a=acessos.find(x=>x.user_id===uid);if(!a||ocupado)return;
+  const n=prompt('Nome desta conta ('+a.email+'):',a.nome_informado);
+  if(n===null)return;
+  const nome=n.replace(/\s+/g,' ').trim();
+  if(!nome||nome.length>80)return alert('O nome precisa ter de 1 a 80 letras. Nada foi alterado.');
+  if(nome===a.nome_informado)return;
+  ocupado=true;
+  try{const {error}=await sb.rpc('renomear_acesso',{p_user_id:uid,p_nome:nome});if(error)throw error;ocupado=false;await carregarAcessos();alert('Nome alterado para '+nome+'.')}
+  catch(e){alert('Nome não alterado: '+traduzErro(e))}finally{ocupado=false}
 }
 async function trocarSenhaAcesso(uid){
   const a=acessos.find(x=>x.user_id===uid);if(!a||ocupado)return;
@@ -541,11 +621,13 @@ function cartaoAcesso(a){
     <span class="row" style="gap:4px;flex-wrap:nowrap">${a.admin?'<span class="chip ac-adm">ADM</span>':''}<span class="chip ac-${a.status}">${ACESSO_LABEL[a.status]||esc(a.status)}</span></span></div>
    <p class="muted" style="margin-top:6px">Atleta ligado: <b>${a.atleta_nome?esc(a.atleta_nome):'nenhum'}</b> • Pedido em ${fmtDataHora(a.criado_em)} • Último acesso: ${a.ultimo_acesso?fmtDataHora(a.ultimo_acesso):'nunca'}</p>
    ${a.pedido_senha_em?`<div class="tie-card tie-pending" style="margin-top:8px;padding:10px;border-radius:10px"><b>🔑 Pediu senha nova em ${fmtDataHora(a.pedido_senha_em)}</b><div class="panel-actions">${b('Aprovar senha nova',`responderSenha('${a.user_id}',true)`,'')}${b('Recusar',`responderSenha('${a.user_id}',false)`)}</div></div>`:''}
-   ${sel}${a.status==='aprovado'?blocoAdmin(a):''}<div class="panel-actions">${acoes}${b('Trocar senha',`trocarSenhaAcesso('${a.user_id}')`)}${b('🗑 Excluir conta',`excluirAcesso('${a.user_id}')`,'ghost')}</div></div>`;
+   ${sel}${a.status==='aprovado'?blocoAdmin(a):''}<div class="panel-actions">${acoes}${b('✏️ Editar nome',`editarNomeAcesso('${a.user_id}')`)}${b('Trocar senha',`trocarSenhaAcesso('${a.user_id}')`)}${b('🗑 Excluir conta',`excluirAcesso('${a.user_id}')`,'ghost')}</div></div>`;
 }
+// fica fechado ao entrar em Usuários; só abre quando o dono toca (e continua aberto enquanto ele mexe)
+let ADM_ABERTOS=new Set();
 function blocoAdmin(a){
   const u=a.user_id,per=a.permissoes||[];
-  return `<details style="margin-top:10px"${a.admin?' open':''}><summary><b>${a.admin?'Administrador — permissões':'Tornar administrador'}</b></summary>
+  return `<details style="margin-top:10px"${ADM_ABERTOS.has(u)?' open':''} ontoggle="ADM_ABERTOS[this.open?'add':'delete']('${u}')"><summary><b>${a.admin?'Administrador — permissões':'Tornar administrador'}</b></summary>
    <label style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;margin-top:8px;font-weight:400"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:2px 0 0;padding:0" id="adm-${u}"${a.admin?' checked':''} onchange="document.getElementById('perms-${u}').style.opacity=this.checked?1:.4"> <span><b>É administrador</b> <span class="muted">(entra na administração do app)</span></span></label>
    <div id="perms-${u}" style="margin:6px 0 0 4px;opacity:${a.admin?1:.4}">${PERMISSOES.map(([k,t,d])=>`<label style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;margin-top:8px;font-weight:400"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:2px 0 0;padding:0" data-perm="${k}"${per.includes(k)?' checked':''}> <span><b>${t}</b><br><span class="muted">${d}</span></span></label>`).join('')}</div>
    <p class="muted" style="margin-top:8px">Só você mexe na aba Usuários e apaga de vez. Sem Ligas, Temporadas e Atletas, a pessoa não vê o painel de administração: entra só no que foi marcado (Placares e/ou Financeiro).</p>
@@ -565,6 +647,7 @@ function renderUsuarios(){
   let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Usuários do app</h2>
    <p class="muted">Atletas que criaram conta no app. Só os aprovados veem a página de consulta. As senhas não ficam visíveis (o servidor guarda só uma versão embaralhada); quem esquecer pede uma senha nova no app e ela aparece aqui para você aprovar (ou defina uma senha provisória).</p>
    <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button><button class="secondary" onclick="carregarAcessos()">↻ Atualizar</button></div></section>`;
+  h+=renderAvisos();
   if(acessosInfo.erro)return h+`<section class="tie-card tie-pending"><b>Não foi possível carregar</b><p class="muted" style="margin-top:6px">${esc(acessosInfo.erro)}</p></section>`;
   if(acessosInfo.carregando&&!acessos.length)return h+'<section><p class="muted">Carregando…</p></section>';
   h+=`<section><h2>Aguardando aprovação (${pend.length})</h2>${pend.length?'<div class="ligas-list">'+pend.map(cartaoAcesso).join('')+'</div>':'<p class="muted">Nenhum pedido novo.</p>'}</section>`;

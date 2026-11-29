@@ -186,6 +186,12 @@ export const MOCK = () => {
       return { formato: 'liga-resenha-v6-backup', gerado_em: agora(), ligas: Object.values(db.ligas), temporadas: Object.values(db.temporadas), atletas: Object.values(db.atletas),
         fin_lancamentos: Object.values(fin.lancamentos), regulamentos: Object.entries(db.regulamentos || {}).map(([k, v]) => ({ temporada_id: k, ...v })) };
     },
+    push_registrar(p) {
+      exigeAdmin(); if (!/^https:\/\//.test(p.p_endpoint || '') || !p.p_p256dh || !p.p_auth) throw { message: 'inscricao_invalida' };
+      (db.push = db.push || {})[p.p_endpoint] = { user_id: atual.id, p256dh: p.p_p256dh, auth: p.p_auth, aparelho: p.p_aparelho }; return { ok: true };
+    },
+    push_remover(p) { exigeAdmin(); if (db.push) delete db.push[p.p_endpoint]; return { ok: true }; },
+    push_testar() { exigeAdmin(); if (!Object.keys(db.push || {}).length) throw { message: 'sem_aparelho' }; (db.pushTestes = db.pushTestes || []).push(agora()); return { ok: true }; },
     atletas_admins() { if (!ehAdmin()) throw { message: 'acesso_negado' }; return [...new Set(Object.values(contas).filter((c) => c.admin && db.acessos[c.id] && db.acessos[c.id].atleta_id).map((c) => db.acessos[c.id].atleta_id))]; },
     historico_app(p) { exigeAdmin(); return (db.historico || []).filter((x) => !p.p_area || x.area === p.p_area).filter((x) => !p.p_antes || x.em < p.p_antes); },
     historico_financeiro(p) { finPode('financeiro_ver'); return (db.historico || []).filter((x) => x.area === 'financeiro').filter((x) => !p.p_antes || x.em < p.p_antes); },
@@ -202,6 +208,10 @@ export const MOCK = () => {
       delete db.pedidosSenha[p.p_user_id];
       if (p.p_aprovar) { const c = contaPorId(p.p_user_id); c.senha = r.senha; }
       return { ok: true };
+    },
+    renomear_acesso(p) {
+      exigeAdmin(); const n = (p.p_nome || '').replace(/\s+/g, ' ').trim(); if (!n || n.length > 80) throw { message: 'nome_invalido' };
+      const a = db.acessos[p.p_user_id]; if (!a) throw { message: 'acesso_nao_encontrado' }; a.nome_informado = n; return { ok: true, nome: n };
     },
     trocar_senha_acesso(p) {
       exigeAdmin();

@@ -53,6 +53,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    18. `supabase/migrations/20261129000006_situacao_pagamentos.sql` (situação do pagamento de cada inscrito, para as tags das listas)
    19. `supabase/migrations/20261129000007_regulamento_e_exportacao.sql` (regulamento da temporada em texto e/ou PDF, e backup completo para o dono)
    20. `supabase/migrations/20261129000008_permissao_placares.sql` (permissão "Placares no dia da liga": só lança placares, desempates, W.O. e trocas em liga sorteada)
+   21. `supabase/migrations/20261129000009_avisos_push.sql` (avisos no celular do dono quando alguém pede acesso ou senha nova; liga a extensão pg_net; o dono edita o nome de uma conta com `renomear_acesso`)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.
@@ -138,3 +139,12 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
 - No app, o administrador sem Ligas, Temporadas e Atletas não vê o painel de administração: quem tem `placares`
   vê só "Ligas para lançar placares" e as abas Jogos, Classificação, Mata-mata e Chave; quem tem só financeiro entra
   direto nas Finanças. Marcar "Financeiro: lançar" marca junto "Financeiro: ver".
+
+## Avisos no celular do dono (v7.12.0)
+
+- Em **Usuários**, o dono toca em **Receber avisos neste celular**. No iPhone, o app precisa estar instalado na Tela de Início.
+- Quando alguém pede acesso ou senha nova, o banco anota o aviso (`push_avisos`) e chama a função `push-aviso` (Edge Function, em `supabase/functions/push-aviso`). A função envia para os celulares guardados em `push_inscricoes`.
+- A chamada não leva segredo. A função só envia avisos que ainda não foram enviados, então uma chamada à toa não faz nada. O mesmo pedido da mesma pessoa avisa no máximo a cada 10 minutos.
+- As chaves VAPID ficam no Vault do Supabase, com os nomes `push_vapid_publica` e `push_vapid_privada`. A chave pública também está no `app.js`. A privada nunca vai para o app nem para o Git.
+- Se o envio falhar, o pedido da pessoa continua valendo. Celulares que o serviço de push dá como inexistentes (404/410) são apagados sozinhos.
+- Em Usuários, o bloco de permissões de administrador começa fechado e o dono pode editar o nome de cada conta (**✏️ Editar nome**).
