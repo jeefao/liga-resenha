@@ -106,7 +106,8 @@ td:not(:first-child),th:not(:first-child){text-align:center}
 .placeholder{display:flex;align-items:center;justify-content:center;min-height:126px;text-align:center;color:#cbd5e1;background:rgba(2,6,23,.35);border:1px dashed rgba(255,255,255,.18)}
 .duos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .duo-card{padding:12px;border-radius:16px;background:rgba(9,18,32,.55);border:1px solid rgba(255,255,255,.08)}
-.footer-note{margin:24px 0 8px;color:var(--muted);font-size:12px;text-align:center}
+.footer-note{margin:24px 0 8px;color:var(--muted);font-size:12px;text-align:center;line-height:1.6}
+.footer-note a{color:var(--gold,#e0b84a);font-weight:700}
 @media (max-width:740px){
   body{padding:12px 12px 32px}
   .grid-2,.grid-4,.quick-box,.names-grid,.duos{grid-template-columns:1fr}

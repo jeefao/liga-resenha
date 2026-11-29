@@ -1,4 +1,4 @@
-const APP_VERSION='7.12.0';
+const APP_VERSION='7.12.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -3169,7 +3169,7 @@ function render(){
     if(tab==='Chave')h=renderKnockout(true);
     if(tab==='Histórico')h=renderHistorico();
   }
-  h+=`<div class="footer-note">Liga Resenha BT - Desenvolvido por Jeferson Moreno - Versão ${APP_VERSION}</div>`;
+  h+=`<div class="footer-note">Liga Resenha BT - Desenvolvido por Jeferson Moreno - Versão ${APP_VERSION}<br>Precisando de um Sistema ou App? Entre em contato, <a href="https://wa.me/5543991855974?text=${encodeURIComponent('Olá! Vi o app da Liga Resenha e quero saber sobre um sistema/app.')}" target="_blank" rel="noopener">clique aqui</a></div>`;
   $('main').innerHTML=h;
   document.querySelectorAll('.br-scroll').forEach(e=>{e.scrollLeft=(e.scrollWidth-e.clientWidth)/2});
   aplicarPermissoes();
