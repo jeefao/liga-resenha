@@ -155,6 +155,32 @@ export const MOCK = () => {
       if (!l || (l.excluida_em && !ehAdmin()) || !fin.rodadas[l.id]) return { cobranca: false, inscritos: [] };
       return { cobranca: true, inscritos: finInscritos(l.dados).map((i) => ({ posicao: i.posicao, nome: i.nome, status: (fin.inscricoes[l.id + '|' + i.chave] || {}).status || 'pendente' })) };
     },
+    // regulamento da temporada e backup (mesmo formato da migration 20261129000007)
+    salvar_regulamento(p) {
+      if (!ehAdmin()) throw { message: 'acesso_negado' };
+      if (!atual.dono && !(atual.permissoes || []).includes('temporadas')) throw { message: 'sem_permissao' };
+      if (!db.temporadas[p.p_temporada_id]) throw { message: 'temporada_nao_encontrada' };
+      const regs = (db.regulamentos ||= {}), r = regs[p.p_temporada_id] || {};
+      if (p.p_pdf_base64) { if (!atob(p.p_pdf_base64).startsWith('%PDF-')) throw { message: 'pdf_invalido' }; r.pdf = p.p_pdf_base64; r.pdf_nome = p.p_pdf_nome || 'regulamento.pdf'; }
+      else if (p.p_pdf_base64 === '') { delete r.pdf; delete r.pdf_nome; }
+      if (p.p_texto != null) r.texto = p.p_texto.trim() ? p.p_texto : null;
+      r.atualizado_em = agora();
+      if (!r.texto && !r.pdf) delete regs[p.p_temporada_id]; else regs[p.p_temporada_id] = r;
+      return { texto: r.texto || null, tem_pdf: !!r.pdf, pdf_nome: r.pdf_nome || null, atualizado_em: r.atualizado_em };
+    },
+    obter_regulamento(p) {
+      if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
+      const t = db.temporadas[p.p_temporada_id];
+      if (!ehAdmin() && !(t && ['andamento', 'encerrada'].includes(t.status))) return null;
+      const r = (db.regulamentos || {})[p.p_temporada_id];
+      if (!r) return null;
+      return { texto: r.texto || null, tem_pdf: !!r.pdf, pdf_nome: r.pdf_nome || null, atualizado_em: r.atualizado_em, pdf: p.p_com_pdf && r.pdf ? r.pdf : null };
+    },
+    exportar_dados() {
+      if (!(atual && atual.dono)) throw { message: 'acesso_negado' };
+      return { formato: 'liga-resenha-v6-backup', gerado_em: agora(), ligas: Object.values(db.ligas), temporadas: Object.values(db.temporadas), atletas: Object.values(db.atletas),
+        fin_lancamentos: Object.values(fin.lancamentos), regulamentos: Object.entries(db.regulamentos || {}).map(([k, v]) => ({ temporada_id: k, ...v })) };
+    },
     atletas_admins() { if (!ehAdmin()) throw { message: 'acesso_negado' }; return [...new Set(Object.values(contas).filter((c) => c.admin && db.acessos[c.id] && db.acessos[c.id].atleta_id).map((c) => db.acessos[c.id].atleta_id))]; },
     historico_app(p) { exigeAdmin(); return (db.historico || []).filter((x) => !p.p_area || x.area === p.p_area).filter((x) => !p.p_antes || x.em < p.p_antes); },
     historico_financeiro(p) { finPode('financeiro_ver'); return (db.historico || []).filter((x) => x.area === 'financeiro').filter((x) => !p.p_antes || x.em < p.p_antes); },

@@ -230,3 +230,12 @@ button.mini{padding:4px 9px;font-size:12px}
 .podio-nome{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
 .podio-nome b{font-size:13px}.podio-nome span{overflow-wrap:anywhere}
 .podio-nome.p1 b{color:#f6d36b}.podio-nome.p2 b{color:#d9dde3}.podio-nome.p3 b{color:#e09a62}
+
+/* como funciona a rodada e regulamento */
+.resumo-rodada ul{margin:8px 0 0 18px;padding:0}
+.resumo-rodada li{margin:6px 0;line-height:1.45}
+.resumo-rodada summary{cursor:pointer}
+.regulamento{margin-top:8px;line-height:1.5}
+.regulamento h3{margin:14px 0 4px}
+.regulamento p{margin:6px 0}
+.regulamento ul{margin:4px 0 8px 18px;padding:0}

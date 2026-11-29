@@ -51,6 +51,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    16. `supabase/migrations/20261129000004_financeiro_baixa.sql` (Finanças: despesa/entrada paga ou pendente, com baixa)
    17. `supabase/migrations/20261129000005_financeiro_liga_apagada.sql` (Finanças: a cobrança da rodada some quando a liga é apagada de vez e não tem dinheiro ligado)
    18. `supabase/migrations/20261129000006_situacao_pagamentos.sql` (situação do pagamento de cada inscrito, para as tags das listas)
+   19. `supabase/migrations/20261129000007_regulamento_e_exportacao.sql` (regulamento da temporada em texto e/ou PDF, e backup completo para o dono)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.
@@ -114,3 +115,15 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
   Só administradores e atletas aprovados; liga na lixeira só para administradores. Sem cobrança na rodada, não há tags.
 - Administração (Painel da liga): tag "Pago" / "Isento". Consulta (Atletas confirmados): "Pagamento Confirmado",
   "Falta Pagamento" ou "Isento". As duas listas aparecem em ordem alfabética (só na tela; a ordem salva na liga não muda).
+
+## Regulamento da temporada e backup completo (v7.10.0)
+
+- Tabela `regulamentos` (uma linha por temporada): texto e/ou PDF (até 3 MB, conferido pelo cabeçalho `%PDF-`).
+  Sem acesso direto: `salvar_regulamento` exige a permissão "temporadas"; `obter_regulamento` é para administradores
+  e atletas aprovados (temporadas em andamento ou encerradas). O PDF só vem quando pedido (`p_com_pdf`).
+  Apagar a temporada apaga o regulamento.
+- `exportar_dados()` (só o dono): ligas, temporadas, atletas, finanças e regulamentos num JSON. Não inclui contas,
+  e-mails, acessos nem pedidos de senha. No app: Início → Backups → "Baixar backup completo"; o app lembra a data do
+  último backup feito naquele aparelho.
+- O backup é uma cópia para guardar fora do celular. Voltar dados a partir dele não é automático: em caso de perda,
+  a restauração é feita com ajuda técnica.

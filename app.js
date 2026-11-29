@@ -1,4 +1,4 @@
-const APP_VERSION='7.9.0';
+const APP_VERSION='7.10.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -335,9 +335,9 @@ const ehDono=()=>!!(meuAcesso&&meuAcesso.admin&&meuAcesso.dono);
 const pode=a=>!!(meuAcesso&&meuAcesso.admin&&(meuAcesso.dono||(meuAcesso.permissoes||[]).includes(a)));
 // botões que gravam: função chamada no clique → permissão necessária ('dono' = só o dono)
 const ACAO_PERMISSAO={ligas:"criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle sortearDuplasTela desfazerGrupoTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO novoAtletaParaWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
-  temporadas:"criarTemporada mudarStatusTemporada salvarRegras salvarDataPrevista adicionarAjuste removerAjuste",
+  temporadas:"criarTemporada mudarStatusTemporada salvarRegras salvarRegTexto escolherRegPdf importarRegPdf removerRegPdf salvarDataPrevista adicionarAjuste removerAjuste",
   atletas:"abrirAtletaForm salvarAtletaForm",
-  financeiro_lancar:"finAbrirLanc finSalvarLanc finExcluirLanc finBaixar finMarcar finValorPago finSalvarValorPago finCobrar finParar finValorRodada finSalvarAjustes finSalvarValorTemp finAbrirPremio finSalvarPremio finExcluirPremio finPagarPremio",dono:"apagarDeVez esvaziarLixeira apagarAtleta apagarTemporada abrirUsuarios responderSenha"};
+  financeiro_lancar:"finAbrirLanc finSalvarLanc finExcluirLanc finBaixar finMarcar finValorPago finSalvarValorPago finCobrar finParar finValorRodada finSalvarAjustes finSalvarValorTemp finAbrirPremio finSalvarPremio finExcluirPremio finPagarPremio",dono:"apagarDeVez esvaziarLixeira apagarAtleta apagarTemporada abrirUsuarios responderSenha exportarBackup"};
 const FN_PERMISSAO={};for(const [a,l] of Object.entries(ACAO_PERMISSAO))for(const f of l.split(' '))FN_PERMISSAO[f]=a;
 function permitido(a){return a==='dono'?ehDono():pode(a)}
 function areaDoClique(c){
@@ -616,7 +616,8 @@ function renderInicio(){
   h+=`<section><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted">Carregando…</p>':ativas.length?'<div class="ligas-list">'+ativas.map(ligaCard).join('')+'</div>':listaInfo.origem==='cache'?'<p class="muted">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted">Nenhuma liga ainda.</p>'}</section>`;
   if(arquivadas.length)h+=`<section><details><summary><b>Arquivadas (${arquivadas.length})</b></summary><div class="ligas-list" style="margin-top:10px">${arquivadas.map(ligaCard).join('')}</div></details></section>`;
   h+=`<section><h3>Backups</h3><p class="muted" style="margin-top:6px">Exporte todas as ligas num arquivo. A importação sempre cria ligas novas e nunca altera as existentes.</p>
-   <div class="panel-actions"><button class="secondary" onclick="exportarTodas()">Exportar todas as ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></section>`;
+   ${ehDono()?`<p style="margin-top:8px"><b>Backup completo</b> (ligas, temporadas, regulamentos, atletas e finanças): ${ultimoBackup()?'último feito neste aparelho em '+fmtDataHora(ultimoBackup()):'<span class="pg-falta chip">nunca feito neste aparelho</span>'}. Faça um por mês e guarde o arquivo fora do celular (e-mail, Drive ou computador).</p>`:''}
+   <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar todas as ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></section>`;
   h+=`<section><details ${mostrarLixeira?'open':''} ontoggle="mostrarLixeira=this.open"><summary><b>Lixeira (${lixeira.length})</b></summary>${lixeira.length?lixeira.map(x=>`<div class="liga-card" style="margin-top:10px"><h3>${esc(x.nome)}</h3><p class="muted">${x.etapa_numero?'Etapa '+x.etapa_numero+' de temporada • ':''}${fmtData(x.data)} • ${x.participantes} atletas • na lixeira desde ${fmtDataHora(x.excluida_em)}</p><div class="panel-actions"><button class="secondary" onclick="retirarDaLixeira('${x.id}')">Retirar da lixeira</button><button class="danger" onclick="apagarDeVez('${x.id}')">Apagar de vez</button></div></div>`).join('')+`<div class="panel-actions" style="margin-top:14px"><button class="danger" onclick="esvaziarLixeira()">ESVAZIAR LIXEIRA (${lixeira.length})</button></div><p class="muted" style="margin-top:6px">Apagar de vez não tem volta. Antes, o app baixa um arquivo de backup das ligas apagadas.</p>`:'<p class="muted" style="margin-top:8px">Vazia.</p>'}</details></section>`;
   if(ehDono())h+=`<section><details ${histApp.aberto?'open':''} ontoggle="abrirHistApp(this.open)"><summary><b>Histórico do app</b></summary>
     <p class="muted" style="margin-top:8px">Tudo o que acontece no app: ligas, temporadas, atletas, contas, financeiro e visitas, com quem fez e quando. Ações repetidas em poucos minutos aparecem juntas.</p>
@@ -886,7 +887,7 @@ async function vincularCadastro(){
 const REGRAS_PADRAO={etapas:10,dobradas:[5],descartes:1,ausencia:'zero',especiais:[3,7],confronto_direto:true,
   pontos:{vitoria:1,bonus_6x0:1,derrota_0x6:-1,posicao:[12,10,7,5],quartas:[1,1],semi:[1,2],terceiro:[1,1],final:[3,3]}};
 const T_STATUS={andamento:'Em andamento',encerrada:'Encerrada',arquivada:'Arquivada'};
-const tTabs=['Ranking','Etapas','Ajustes','Regras'];
+const tTabs=['Ranking','Etapas','Ajustes','Regras','Regulamento'];
 let temporadas=lsGet('lr6:temporadas')?.lista||[];
 let T=null,TE=[],tTab='Ranking',tInfo={};
 const pontosCache=new Map();
@@ -1309,7 +1310,8 @@ function voltarConsulta(){
   else{pSec=v==='publica-temporada'?'temporadas':o&&o.view==='publica'?o.pSec:'inicio';view='publica';T=null;TE=[]}
   render();window.scrollTo(0,0);
 }
-function renderEtapaPublica(){
+function renderEtapaPublica(){return resumoRodada()+renderEtapaPublicaConteudo()}
+function renderEtapaPublicaConteudo(){
   if(!S.drawn){const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']};
     return `<section><h2>Atletas confirmados</h2><p class="muted">Grupos ainda não sorteados.</p><ol class="lista-insc" style="margin-top:8px">${inscritosAZ().map(({n,i})=>{const p=PAG[pagDe(i)];
       return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`}).join('')}</ol></section>`}
@@ -1330,6 +1332,7 @@ function renderTemporada(){
   if(tTab==='Etapas')return renderEtapasTemporada();
   if(tTab==='Ajustes')return renderAjustesTemporada();
   if(tTab==='Regras')return renderRegrasTemporada();
+  if(tTab==='Regulamento')return renderRegulamento(pode('temporadas'));
   return '';
 }
 function celulaRanking(c){
@@ -1443,6 +1446,102 @@ function renderRegrasTemporada(){
    <div style="margin-top:12px">${regrasFormHtml(R,bloq)}</div>
    ${bloq?'<p class="muted" style="margin-top:10px">Temporada arquivada: desarquive para alterar.</p>':'<div class="panel-actions"><button onclick="salvarRegras()">SALVAR REGRAS</button></div>'}</section>`;
 }
+/* ---------- Como funciona a rodada (resumo a partir dos parâmetros) ---------- */
+function regrasDaLiga(){
+  if(!L||!L.temporada_id)return null;
+  const t=(T&&T.id===L.temporada_id)?T:temporadas.find(x=>x.id===L.temporada_id);
+  return t?regrasCompletas(t.regras):null;
+}
+function resumoRodada(){
+  const R=regrasDaLiga(),n=capacity(),g=n/4,sn=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+  const itens=[
+    `<b>${n} atletas em ${g} grupos de 4.</b> No grupo, todos jogam com todos em duplas alternadas: 3 jogos por atleta.`,
+    `<b>Placar:</b> set até 6 games e o vencedor precisa ter 6 ou mais (5×5 vai para o tie-break: 6×5). Na final e no 3º lugar o set vai até 7 (tie-break em 6×6: 7×6).`,
+    `<b>Classificação no grupo:</b> vitórias, saldo de games, games pró${CONFRONTO_DIRETO?' e confronto direto':''}. Se ainda empatar, o organizador define o desempate.`,
+    `<b>Mata-mata:</b> passam 16 atletas (${esc(formatRule().toLowerCase())}). As duplas saem da classificação: os melhores primeiros juntos, depois os segundos, e assim por diante. Quartas, semifinais, final e disputa de 3º lugar.`];
+  if(ESPECIAL)itens.push(`<b>Etapa especial:</b> da semifinal em diante as duplas são sorteadas antes de cada jogo, sem repetir o parceiro do jogo anterior.`);
+  if(R){const P=R.pontos,dobro=L.etapa_numero&&R.dobradas.includes(L.etapa_numero);
+    itens.push(`<b>Pontos para o ranking${dobro?' (esta etapa vale o dobro)':''}:</b> vitória ${sn(P.vitoria)}, vitória por 6×0 ${sn(P.bonus_6x0)} extra, derrota por 0×6 ${sn(P.derrota_0x6)}; posição no grupo ${P.posicao.join(' / ')}; quartas ${sn(P.quartas[0])} (vitória ${sn(P.quartas[1])}), semifinal ${sn(P.semi[0])} (vitória ${sn(P.semi[1])}), 3º lugar ${sn(P.terceiro[0])} (vitória ${sn(P.terceiro[1])}), final ${sn(P.final[0])} (campeão ${sn(P.final[1])}).`)}
+  else if(!L||!L.temporada_id)itens.push(`<b>Rodada relâmpago:</b> não soma pontos em ranking de temporada.`);
+  return `<section class="resumo-rodada"><details${S.drawn?'':' open'}><summary><b>Como funciona esta rodada</b></summary><ul>${itens.map(x=>'<li>'+x+'</li>').join('')}</ul></details></section>`;
+}
+
+/* ---------- Regulamento da temporada (texto e/ou PDF) ---------- */
+let REG={id:null,dados:null,carregando:false,erro:null};
+async function carregarRegulamento(id){
+  REG={id,dados:null,carregando:true,erro:null};
+  let r;try{r=await sb.rpc('obter_regulamento',{p_temporada_id:id})}catch(e){r={error:e}}
+  if(REG.id!==id)return;
+  REG={id,dados:r.error?null:r.data,carregando:false,erro:r.error?traduzErro(r.error):null};
+  if(T&&T.id===id)render();
+}
+// texto simples: "# " ou "## " = título, "- " = item, linha em branco = novo parágrafo
+function textoRegulamento(t){
+  let h='',lista=false;const fecha=()=>{if(lista){h+='</ul>';lista=false}};
+  for(const bruta of String(t||'').split(/\r?\n/)){const l=bruta.trim();
+    if(!l){fecha();continue}
+    const tit=/^#{1,3}\s+(.*)$/.exec(l),it=/^[-•*]\s+(.*)$/.exec(l);
+    if(tit){fecha();h+=`<h3>${esc(tit[1])}</h3>`}
+    else if(it){if(!lista){h+='<ul>';lista=true}h+=`<li>${esc(it[1])}</li>`}
+    else{fecha();h+=`<p>${esc(l)}</p>`}}
+  fecha();return h;
+}
+function renderRegulamento(editavel){
+  if(REG.id!==T.id&&!REG.carregando)carregarRegulamento(T.id);
+  if(REG.id!==T.id||REG.carregando)return '<section><h2>Regulamento</h2><p class="muted">Carregando…</p></section>';
+  if(REG.erro)return `<section><h2>Regulamento</h2><p class="muted">Não foi possível carregar o regulamento (${esc(REG.erro)}).</p><div class="panel-actions"><button class="secondary pub" onclick="carregarRegulamento(T.id)">Tentar novamente</button></div></section>`;
+  const d=REG.dados||{},bloq=T.status==='arquivada';
+  let h=`<section><h2>Regulamento</h2>`;
+  if(d.tem_pdf)h+=`<div class="panel-actions" style="margin-top:8px"><button class="pub" onclick="abrirPdfRegulamento()">📄 Abrir o regulamento em PDF</button></div>`;
+  h+=d.texto?`<div class="regulamento">${textoRegulamento(d.texto)}</div>`:d.tem_pdf?'':'<p class="muted" style="margin-top:6px">O regulamento desta temporada ainda não foi publicado.</p>';
+  if(d.atualizado_em)h+=`<p class="muted" style="margin-top:10px">Atualizado em ${fmtDataHora(d.atualizado_em)}.</p>`;
+  h+='</section>';
+  if(editavel&&!bloq)h+=`<section><h3>Editar o regulamento</h3>
+    <p class="muted" style="margin-top:6px">Escreva ou cole o texto. Linha começando com <b>#</b> vira título, com <b>-</b> vira item de lista, e linha em branco separa os parágrafos. Quem tem acesso à consulta vê o regulamento.</p>
+    <textarea id="regTexto" rows="14" style="width:100%;margin-top:8px" maxlength="100000">${esc(d.texto||'')}</textarea>
+    <div class="panel-actions"><button onclick="salvarRegTexto()">SALVAR TEXTO</button></div>
+    <h3 style="margin-top:14px">PDF</h3>
+    <p class="muted" style="margin-top:6px">${d.tem_pdf?'PDF atual: '+esc(d.pdf_nome||'regulamento.pdf')+'.':'Nenhum PDF importado.'} Tamanho máximo: 3 MB.</p>
+    <div class="panel-actions"><button class="secondary" onclick="escolherRegPdf()">${d.tem_pdf?'Trocar o PDF':'Importar PDF'}</button>${d.tem_pdf?'<button class="danger" onclick="removerRegPdf()">Remover o PDF</button>':''}<input id="regPdf" type="file" accept="application/pdf,.pdf" hidden onchange="importarRegPdf(event)"></div></section>`;
+  else if(editavel&&bloq)h+='<section><p class="muted">Temporada arquivada: desarquive para alterar o regulamento.</p></section>';
+  return h;
+}
+async function gravarRegulamento(params,msg){
+  if(ocupado)return false;ocupado=true;
+  try{const {data,error}=await sb.rpc('salvar_regulamento',{p_temporada_id:T.id,...params});
+    if(error)throw error;
+    REG={id:T.id,dados:data&&(data.texto||data.tem_pdf)?data:null,carregando:false,erro:null};
+    render();alert(msg);return true}
+  catch(e){alert('Não foi possível salvar o regulamento: '+traduzErro(e));return false}
+  finally{ocupado=false}
+}
+function salvarRegTexto(){
+  const t=$('regTexto').value;
+  if(t===((REG.dados&&REG.dados.texto)||''))return alert('Nada mudou.');
+  if(!t.trim()&&!confirm('Apagar o texto do regulamento?'))return;
+  gravarRegulamento({p_texto:t},t.trim()?'Regulamento salvo.':'Texto do regulamento apagado.');
+}
+function escolherRegPdf(){$('regPdf').click()}
+function importarRegPdf(ev){
+  const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>3*1024*1024)return alert('O PDF tem mais de 3 MB. Diminua o arquivo e tente de novo.');
+  const fr=new FileReader();
+  fr.onload=()=>{const b64=String(fr.result).split(',')[1]||'';gravarRegulamento({p_pdf_base64:b64,p_pdf_nome:f.name},'PDF do regulamento salvo.')};
+  fr.onerror=()=>alert('Não foi possível ler o arquivo.');
+  fr.readAsDataURL(f);
+}
+function removerRegPdf(){if(confirm('Remover o PDF do regulamento?'))gravarRegulamento({p_pdf_base64:''},'PDF removido.')}
+async function abrirPdfRegulamento(){
+  const w=window.open('','_blank');
+  try{const {data,error}=await sb.rpc('obter_regulamento',{p_temporada_id:T.id,p_com_pdf:true});
+    if(error)throw error;if(!data||!data.pdf)throw new Error('PDF não encontrado');
+    const bin=atob(data.pdf.replace(/\s/g,'')),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
+    if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=data.pdf_nome||'regulamento.pdf';document.body.appendChild(a);a.click();a.remove()}
+    setTimeout(()=>URL.revokeObjectURL(url),60000)}
+  catch(e){if(w)w.close();alert('Não foi possível abrir o PDF: '+traduzErro(e))}
+}
+
 async function salvarRegras(){
   const nome=$('rgNome').value.trim();if(!nome)return alert('Informe o nome.');
   const novas=lerRegrasForm(),antes=regrasCompletas(T.regras);
@@ -1897,6 +1996,15 @@ async function esvaziarLixeira(){
 function slug(s){return String(s||'liga').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'liga'}
 function baixarJSON(nome,obj){const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function exportarLiga(){baixarJSON(`liga-${slug(L.nome)}-${L.data}-v${L.versao}.json`,{app:'liga-resenha-v6',tipo:'liga',exportado_em:new Date().toISOString(),liga:{...L},dados:dadosParaServidor()})}
+const ultimoBackup=()=>{const v=lsGet('lr6:ultimo-backup');return typeof v==='string'?v:null};
+async function exportarBackup(){
+  if(ocupado)return;ocupado=true;
+  try{const {data,error}=await sb.rpc('exportar_dados');if(error)throw error;
+    baixarJSON(`liga-resenha-backup-completo-${hoje()}.json`,data);
+    lsSet('lr6:ultimo-backup',new Date().toISOString());render()}
+  catch(e){alert('Não foi possível gerar o backup: '+traduzErro(e))}
+  finally{ocupado=false}
+}
 async function exportarTodas(){
   try{
     const {data,error}=await sb.from('ligas').select('*').order('data');
@@ -2318,7 +2426,7 @@ function heroActionHtml(){
   return '<button onclick="tab=\'Chave\';render()">VER CHAVE</button>';
 }
 function renderHome(){
-  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section><section><h2>Fluxo da competição</h2><div class="grid-4"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></section><section><h2>Atletas inscritos</h2><div class="list-card inscritos">${(()=>{const az=inscritosAZ(),vagos=S.names.length-az.length;
+  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section>${resumoRodada()}<section><h2>Fluxo da competição</h2><div class="grid-4"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></section><section><h2>Atletas inscritos</h2><div class="list-card inscritos">${(()=>{const az=inscritosAZ(),vagos=S.names.length-az.length;
     return az.map(({n,i},k)=>{const p=pagDe(i);return `<div>${String(k+1).padStart(2,'0')} • <span class="name">${esc(n)}</span>${p==='pago'?' <span class="chip pg-ok">Pago</span>':p==='isento'?' <span class="chip pg-isento">Isento</span>':''}</div>`}).join('')
       +Array.from({length:vagos},(_,k)=>`<div>${String(az.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')})()}</div></section>`;
 }
@@ -2933,8 +3041,8 @@ function render(){
   if(view==='publica-temporada'){
     $('lifecycle').innerHTML=cabecalhoPublico(subCabecalho('Temporadas',esc(T.nome),`${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${T_STATUS[T.status]||esc(T.status)}`));
     $('nav').style.display='';
-    $('nav').innerHTML=['Ranking','Etapas'].map(t=>`<button class="${t===pTab?'active':'secondary'}" onclick="pTab='${t}';render()">${t==='Ranking'?'Classificação geral':t}</button>`).join('');
-    h=pTab==='Ranking'?renderRankingTemporada():renderEtapasPublicas();
+    $('nav').innerHTML=['Ranking','Etapas','Regulamento'].map(t=>`<button class="${t===pTab?'active':'secondary'}" onclick="pTab='${t}';render()">${t==='Ranking'?'Classificação geral':t}</button>`).join('');
+    h=pTab==='Ranking'?renderRankingTemporada():pTab==='Regulamento'?renderRegulamento(false):renderEtapasPublicas();
   }
   if(view==='publica-etapa'){
     const o=pOrigem,volta=!o?'':o.view==='publica-temporada'?esc(T?T.nome:'Temporada'):o.pSec==='relampagos'?'Relâmpagos':o.pSec==='temporadas'?'Temporadas':'Painel';
