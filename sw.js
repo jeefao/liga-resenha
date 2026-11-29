@@ -1,8 +1,8 @@
 // Liga Resenha V6 — service worker
 // Troque o número de CACHE a cada publicação.
 // Os dados das ligas (Supabase, outro domínio) NUNCA passam por este cache.
-const CACHE='liga-resenha-v6-pwa-35';
-const ASSETS=['./','./index.html','./app.js','./app.css','./logo.png','./manifest.webmanifest','./vendor/supabase-2.119.0.js','./icon-192.png','./icon-512.png','./icon-maskable.png'];
+const CACHE='liga-resenha-v6-pwa-36';
+const ASSETS=['./','./index.html','./app.js','./app.css','./logo.png','./manifest.webmanifest','./vendor/supabase-2.119.0.js','./icon-192.png','./icon-512.png','./icon-maskable.png','./badge-96.png'];
 
 self.addEventListener('install',e=>e.waitUntil(
   caches.open(CACHE)
@@ -42,7 +42,7 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{}}catch{d={body:e.data&&e.data.text()}}
   e.waitUntil(self.registration.showNotification(d.title||'Liga Resenha',{
-    body:d.body||'',tag:d.tag,icon:'./icon-192.png',badge:'./icon-192.png',data:{url:d.url||''}
+    body:d.body||'',tag:d.tag,icon:'./icon-192.png',badge:'./badge-96.png',data:{url:d.url||''}
   }));
 });
 self.addEventListener('notificationclick',e=>{
