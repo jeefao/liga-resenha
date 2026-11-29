@@ -250,6 +250,15 @@ export const MOCK = () => {
       const c = Object.values(contas).find((x) => x.id === p.p_user_id); if (!c || c.dono) throw { message: 'conta_de_administrador' };
       delete contas[c.email]; delete db.acessos[c.id]; return { ok: true };
     },
+    temporadas_encerradas() {
+      if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
+      return Object.values(db.temporadas).filter((x) => x.status === 'encerrada' && x.classificacao).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio))).map((x) => ({ id: x.id, nome: x.nome, inicio: x.inicio, classificacao: x.classificacao }));
+    },
+    gravar_classificacao_temporada(p) {
+      exigeAdmin(); const t = db.temporadas[p.p_id]; if (!t) throw { message: 'temporada_nao_encontrada' };
+      if (!p.p_classificacao || !Array.isArray(p.p_classificacao.linhas)) throw { message: 'classificacao_invalida' };
+      t.status = 'encerrada'; t.classificacao = p.p_classificacao; t.versao++; return { ok: true };
+    },
     consulta_publica() {
       if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
       // mesmo formato da função do banco (migration 20261128000003)

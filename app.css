@@ -244,6 +244,26 @@ button.mini{padding:4px 9px;font-size:12px}
 .aviso-atleta .panel-actions{margin-top:8px}
 .aviso-mini{margin-top:10px}
 .dobra-tit{display:inline;margin:0}
+.enc-abas{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.enc-info{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.enc-tab{margin-top:10px;overflow-x:auto;border:1px solid rgba(244,200,90,.35);border-radius:12px;-webkit-overflow-scrolling:touch}
+.enc-tab table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+.enc-tab th{background:linear-gradient(180deg,#f4c85a,#d9a92e);color:#1a1405;font-weight:800;padding:8px 6px;text-align:center}
+.enc-tab th small{display:block;font-size:9px;font-weight:700}
+.enc-tab td{padding:7px 6px;text-align:center;border-top:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums}
+.enc-tab tbody tr:nth-child(even) td{background:rgba(255,255,255,.03)}
+.enc-tab .enc-nome{text-align:left;position:sticky;left:0;background:#0f1a2e;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.enc-tab th.enc-nome{background:#d9a92e;z-index:1}
+.enc-tab .enc-nome a{color:inherit;text-decoration:none}
+.enc-tab .enc-pos{font-weight:800;color:#cbd5e1;width:28px}
+.enc-tab .enc-top{background:rgba(34,197,94,.22)!important;color:#bbf7d0}
+.enc-tab .enc-tot{font-weight:800;color:#f4c85a;background:rgba(244,200,90,.08)}
+.enc-tab th.enc-tot{color:#1a1405;background:#f4c85a}
+.enc-tab .enc-desc{opacity:.35;text-decoration:line-through}
+.enc-tab .enc-f{color:#fca5a5;font-weight:700}
+.enc-tab .enc-f small{font-size:9px;margin-left:2px;color:#cbd5e1}
+.enc-leg{margin-top:8px;font-size:12px}
+.enc-pts{color:#f4c85a;white-space:nowrap}
 .prem-lista{display:grid;gap:8px;margin-top:10px}
 .prem-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-weight:400}
 .prem-linha input{width:130px}
