@@ -1,4 +1,4 @@
-const APP_VERSION='7.14.0';
+const APP_VERSION='7.14.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -391,7 +391,7 @@ async function verificarAcesso(){
   try{
     const {data,error}=await sb.rpc('meu_acesso');if(error)throw error;
     meuAcesso=data;aMsg='';
-    if(data&&data.logado&&!data.admin)verificarAvisos();
+    if(data&&data.logado)verificarAvisos();
     lsSet('lr6:acesso',data&&data.admin?data:{admin:false});
     if(data&&(data.admin||data.status==='aprovado'))sb.rpc('registrar_visita').then(()=>{},()=>{});
     if(data&&data.admin)return abrirAdministracao();
@@ -525,13 +525,18 @@ async function registroSW(){
   return r;
 }
 function nomeAparelho(){const u=navigator.userAgent;return (/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Aparelho')+' • '+new Date().toLocaleDateString('pt-BR')}
-function mudarAviso(estado,msg=''){AVISO={estado,msg};if(['usuarios','publica','acesso'].includes(view))render()}
+function mudarAviso(estado,msg=''){AVISO={estado,msg};if(['usuarios','publica','acesso','inicio'].includes(view))render()}
 async function verificarAvisos(){
   if(!pushSuportado())return mudarAviso(ehIOS()&&!appInstalado()?'instalar':'sem_suporte');
   if(Notification.permission==='denied')return mudarAviso('bloqueado');
-  try{const reg=await registroSW(),sub=await reg.pushManager.getSubscription();mudarAviso(sub&&Notification.permission==='granted'?'ligado':'desligado')}
-  catch(e){mudarAviso('desligado')}
+  try{
+    const reg=await registroSW(),sub=await reg.pushManager.getSubscription(),ligado=!!(sub&&Notification.permission==='granted');
+    // o celular avisa a conta que está logada nele: se outra conta ligou antes, passa para esta
+    if(ligado&&usuario&&avisoDe!==usuario.id){const j=sub.toJSON();const {error}=await sb.rpc('push_registrar',{p_endpoint:j.endpoint,p_p256dh:j.keys&&j.keys.p256dh,p_auth:j.keys&&j.keys.auth,p_aparelho:nomeAparelho()});if(!error)avisoDe=usuario.id}
+    mudarAviso(ligado?'ligado':'desligado');
+  }catch(e){mudarAviso('desligado')}
 }
+let avisoDe=null;
 async function ligarAvisos(){
   mudarAviso('trabalhando','Ligando os avisos…');
   let sub=null;
@@ -543,6 +548,7 @@ async function ligarAvisos(){
     const j=sub.toJSON();
     const {error}=await sb.rpc('push_registrar',{p_endpoint:j.endpoint,p_p256dh:j.keys&&j.keys.p256dh,p_auth:j.keys&&j.keys.auth,p_aparelho:nomeAparelho()});
     if(error)throw error;
+    if(usuario)avisoDe=usuario.id;
     mudarAviso('ligado','Avisos ligados neste celular.');
   }catch(e){
     if(sub)sub.unsubscribe().catch(()=>{});
@@ -577,7 +583,7 @@ function renderAvisos(){
 // atleta: convite para ligar os avisos (aprovação, inscrição pendente), no topo da consulta e na espera da aprovação
 function dispensarAvisos(){lsSet('lr6:avisos-dispensado',true);mudarAviso(AVISO.estado)}
 function avisoAtleta(){
-  if(!meuAcesso||meuAcesso.admin)return '';
+  if(!meuAcesso||!meuAcesso.logado||ehDono())return '';
   const e=AVISO.estado,msg=AVISO.msg?`<p class="muted" style="margin-top:6px" role="status">${esc(AVISO.msg)}</p>`:'';
   if(e==='ligado')return msg?`<div class="aviso-atleta">${msg}</div>`:'';
   if(lsGet('lr6:avisos-dispensado')&&!msg)return '';
@@ -613,9 +619,9 @@ function renderNotificacoes(){
     <div class="seg" style="margin-top:8px"><button class="${NOTIF.todos?'on':''}" onclick="NOTIF.todos=true;render()">Todos (${com.length})</button><button class="${NOTIF.todos?'':'on'}" onclick="NOTIF.todos=false;render()">Escolher atletas</button></div>
     ${NOTIF.todos?`<p class="muted" style="margin-top:8px">Vai para os ${com.length} atleta(s) com avisos ligados.</p>`:`
     <input style="margin-top:10px" placeholder="Buscar atleta" value="${esc(NOTIF.busca)}" oninput="NOTIF.busca=this.value;const p=this.selectionStart;render();const i=$('nt-busca');if(i){i.focus();i.setSelectionRange(p,p)}" id="nt-busca">
-    <div class="notif-lista">${com.filter(filtra).map(x=>`<label class="notif-item"><input type="checkbox" ${NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
+    <div class="notif-lista">${NOTIF.lista.filter(filtra).map(x=>`<label class="notif-item${x.com_aviso?'':' sem-aviso'}"><input type="checkbox" ${x.com_aviso?'':'disabled '}${x.com_aviso&&NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}${x.com_aviso?'':' <small class="muted">(não ativou os avisos)</small>'}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
     <div class="panel-actions"><button class="ghost mini" onclick="NOTIF.lista.filter(x=>x.com_aviso).forEach(x=>NOTIF.escolhidos.add(x.user_id));render()">Marcar todos</button><button class="ghost mini" onclick="NOTIF.escolhidos.clear();render()">Limpar</button></div>`}
-    ${sem.length?`<details style="margin-top:10px"><summary class="muted">${sem.length} sem avisos ligados (não recebem)</summary><p class="muted" style="margin-top:6px">${sem.map(x=>esc(x.nome)).join(', ')}</p></details>`:''}</section>`;
+    ${!NOTIF.lista.length?'<p class="muted" style="margin-top:8px">Nenhuma conta aprovada ainda.</p>':!com.length?`<p class="tie-card tie-pending" style="margin-top:10px;padding:10px;border-radius:10px">Ninguém ativou os avisos ainda (${sem.length} conta(s) aprovada(s)). Peça no grupo para cada atleta abrir o app e tocar em <b>🔔 Ativar avisos</b>.</p>`:sem.length?`<p class="muted" style="margin-top:8px">${sem.length} conta(s) ainda não ativaram os avisos e não recebem.</p>`:''}</section>`;
   h+=`<section>${NOTIF.msg?`<p class="muted" role="status">${esc(NOTIF.msg)}</p>`:''}<div class="panel-actions"><button onclick="enviarNotificacao()"${!n||NOTIF.enviando?' disabled':''}>🔔 Enviar para ${n} atleta(s)</button></div></section>`;
   return h;
 }
@@ -764,7 +770,7 @@ function renderInicioRestrito(){
   const pl=pode('placares'),fin=pode('financeiro_ver');
   const acesso=[pl&&'lançar placares nas ligas sorteadas',fin&&(pode('financeiro_lancar')?'cuidar das finanças':'ver as finanças')].filter(Boolean);
   let h=`<section><h2>Olá${meuAcesso.nome?', '+esc(meuAcesso.nome):''}</h2><p class="muted" style="margin-top:4px">${acesso.length?'Seu acesso: '+acesso.join(' e ')+'.':'Nenhuma área liberada para você ainda. Fale com o organizador.'}</p>
-   <div class="atalhos" style="margin-top:10px">${fin?'<button onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button>${pl?'<button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>':''}</div></section>`;
+   <div class="atalhos" style="margin-top:10px">${fin?'<button onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button>${pl?'<button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>':''}</div>${avisoAtleta()}</section>`;
   if(pl){const ls=porProximidade(lista.filter(x=>x.status==='andamento'&&['grupos','mata_mata'].includes(x.etapa)));
     h+=`<section><h2>Ligas para lançar placares</h2>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:6px">Carregando…</p>':ls.length?'<div class="ligas-list" style="margin-top:10px">'+ls.map(x=>`<div class="liga-card"><h3>${esc(x.nome)}</h3><p class="muted">${x.etapa_numero?'Etapa '+x.etapa_numero+' da temporada • ':''}${fmtData(x.data)} • ${x.participantes} atletas • ${esc(ETAPA_LABEL[x.etapa]||'')}</p><div class="panel-actions"><button onclick="abrirLiga('${x.id}')">LANÇAR PLACARES</button></div></div>`).join('')+'</div>':'<p class="muted" style="margin-top:6px">Nenhuma liga sorteada em andamento agora. A liga aparece aqui depois que o organizador faz o sorteio dos grupos.</p>'}</section>`}
   h+=`<p class="muted" style="text-align:center;margin-top:14px">${usuario&&usuario.email?'Conectado como '+esc(usuario.email)+' • ':''}<a href="#" onclick="sair();return false">Sair</a></p>`;
@@ -775,7 +781,7 @@ function renderInicio(){
   const relampagos=porProximidade(lista.filter(x=>!x.temporada_id)),ativas=relampagos.filter(x=>x.status!=='arquivada'),arquivadas=relampagos.filter(x=>x.status==='arquivada');
   const tOrd=porProximidade(temporadas,t=>dataTemporada(t,lista)),tAtivas=tOrd.filter(t=>t.status!=='arquivada'),tArquivadas=tOrd.filter(t=>t.status==='arquivada');
   const antiga=ligaAntigaDoAparelho();
-  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button>${ehDono()?'<button class="secondary" onclick="abrirNotificacoes()">Notificações</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}</section>`;
+  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button>${ehDono()?'<button class="secondary" onclick="abrirNotificacoes()">Notificações</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}${avisoAtleta()}</section>`;
   if(listaInfo.origem==='cache')h+=`<section class="tie-card tie-pending"><b>Sem conexão com o servidor</b><p class="muted" style="margin-top:6px">${listaInfo.em?'Mostrando a lista guardada neste aparelho em '+fmtDataHora(listaInfo.em)+'.':'Nenhuma lista guardada neste aparelho.'} (${esc(listaInfo.erro)})</p><div class="panel-actions"><button class="secondary" onclick="carregarLista()">Tentar novamente</button></div></section>`;
   if(antiga)h+=`<section class="tie-card tie-pending"><b>Liga da versão anterior encontrada neste aparelho</b>
    <p style="margin-top:6px">${antiga.d.names.length} atletas • ${esc(statusText(antiga.d))} • ${esc(antiga.d.names.slice(0,4).filter(Boolean).join(', '))}${antiga.d.names.filter(Boolean).length>4?'…':''}</p>

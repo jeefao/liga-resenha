@@ -248,3 +248,4 @@ button.mini{padding:4px 9px;font-size:12px}
 .notif-item:last-child{border-bottom:0}
 .notif-item input{width:20px;height:20px;flex:none;margin:0;padding:0}
 .cobranca{margin:10px 0;padding:12px;border:1px solid #334155;border-radius:12px;background:rgba(148,163,184,.05)}
+.notif-item.sem-aviso{opacity:.55}

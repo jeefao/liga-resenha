@@ -108,6 +108,14 @@ try {
   await ev(() => { tab = 'Painel'; render(); }); await espera(300);
   t = await insc();
   check('não dono vê as tags, mas não o botão de aviso', t.includes('Falta pagamento') && !(await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]'))), t);
+  // administrador que também é atleta: convite para ativar no painel; o celular passa a avisar a conta logada
+  await ev(() => voltarInicio(true)); await espera(300);
+  check('administrador (não dono) vê o convite para ativar avisos no painel', (await main()).includes('Ativar avisos'), (await main()).slice(0, 400));
+  await clica('Ativar avisos'); await espera(500);
+  const ep = await ev(() => Object.keys(__db.push || {}).find((k) => __db.push[k].user_id === 'u-fv@teste'));
+  check('administrador ativa os avisos na própria conta', !!ep);
+  await ev((ep) => { __db.push[ep].user_id = 'u-outra-conta'; avisoDe = null; return verificarAvisos(); }, ep); await espera(300);
+  check('celular ligado por outra conta passa para a conta logada', (await ev((ep) => __db.push[ep].user_id, ep)) === 'u-fv@teste');
   check('sem erros de script', !erros.length, erros.join(' | '));
 } catch (e) { falhas.push('erro: ' + e.message); }
 finally { await browser.close(); srv.close(); }
