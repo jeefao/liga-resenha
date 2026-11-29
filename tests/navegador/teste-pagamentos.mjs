@@ -60,7 +60,7 @@ try {
   let t0, l = await linhas('.inscritos > div');
   if (!l.length) throw new Error('sem lista: ' + (await ev(() => view + '/' + tab + ' ' + document.body.innerText.slice(0, 300))));
   check('ADM: inscritos em ordem alfabética, vagos no fim', l[0].startsWith('01 • ana Nome') && l[1].startsWith('02 • Bia Teste') && l[2].startsWith('03 • Zeca Teste') && l[3] === '04 • (vago)' && l.length === 16, l.slice(0, 4).join(' / '));
-  check('ADM: tag Pago no pago e Isento no isento; pendente sem tag', l[1].endsWith('Pago') && l[0].endsWith('Isento') && l[2] === '03 • Zeca Teste', l.slice(0, 3).join(' / '));
+  check('ADM: tag Pago no pago e Isento no isento; pendente com Falta pagamento', l[1].endsWith('Pago') && l[0].endsWith('Isento') && l[2] === '03 • Zeca Teste Falta pagamento', l.slice(0, 3).join(' / '));
   await page.screenshot({ path: SAIDA + '/inscritos-adm.png', fullPage: true });
   await ev(() => { tab = 'Classificação'; render(); }); await espera(200);
   t0 = await ev(() => document.getElementById('main').innerText);

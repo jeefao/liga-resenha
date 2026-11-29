@@ -1,4 +1,4 @@
-const APP_VERSION='7.13.0';
+const APP_VERSION='7.14.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -114,6 +114,9 @@ function traduzErro(e){
   if(/muitos_testes/.test(m))return 'muitos testes seguidos; espere alguns minutos';
   if(/cobranca_recente/.test(m))return 'um aviso desta rodada foi enviado há menos de 10 minutos; espere um pouco';
   if(/texto_longo/.test(m))return 'a mensagem pode ter no máximo 300 letras';
+  if(/texto_vazio/.test(m))return 'escreva a mensagem';
+  if(/titulo_longo/.test(m))return 'o título pode ter no máximo 60 letras';
+  if(/muitas_mensagens/.test(m))return 'limite de 10 mensagens por hora atingido; tente mais tarde';
   if(/sem_aparelho/.test(m))return 'ligue os avisos neste celular antes de testar';
   if(/inscricao_invalida/.test(m))return 'o celular não informou os dados do aviso; tente de novo';
   if(/muitos_aparelhos/.test(m))return 'já há 10 aparelhos com avisos ligados; desligue em algum deles';
@@ -584,6 +587,53 @@ function avisoAtleta(){
   if(e==='bloqueado'&&msg)return `<div class="aviso-atleta"><p class="muted">As notificações estão bloqueadas neste celular. Para receber os avisos, libere nas configurações do celular.</p></div>`;
   return '';
 }
+// Notificações: o dono escreve a mensagem e escolhe para quem (todos, vários ou um)
+let NOTIF={lista:[],carregando:false,erro:null,titulo:'',texto:'',todos:true,escolhidos:new Set(),busca:'',msg:'',enviando:false};
+function abrirNotificacoes(){view='notificacoes';NOTIF.msg='';render();carregarDestinatarios()}
+async function carregarDestinatarios(){
+  NOTIF.carregando=true;NOTIF.erro=null;
+  try{const {data,error}=await sb.rpc('push_destinatarios');if(error)throw error;NOTIF.lista=data||[]}
+  catch(e){NOTIF.erro='Não foi possível carregar os atletas: '+traduzErro(e)}
+  NOTIF.carregando=false;if(view==='notificacoes')render();
+}
+const notifAlvos=()=>NOTIF.todos?NOTIF.lista.filter(x=>x.com_aviso):NOTIF.lista.filter(x=>x.com_aviso&&NOTIF.escolhidos.has(x.user_id));
+function notifMarcar(uid,on){on?NOTIF.escolhidos.add(uid):NOTIF.escolhidos.delete(uid);NOTIF.todos=false;render()}
+function renderNotificacoes(){
+  const com=NOTIF.lista.filter(x=>x.com_aviso),sem=NOTIF.lista.filter(x=>!x.com_aviso),n=notifAlvos().length;
+  const b=normNome(NOTIF.busca||''),filtra=x=>!b||normNome(x.nome).includes(b);
+  let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Notificações</h2>
+    <p class="muted">Escreva uma mensagem e escolha quem recebe no celular. Só recebe quem ativou os avisos no app.</p></section>`;
+  if(NOTIF.erro)return h+`<section class="tie-card tie-pending"><p class="muted">${esc(NOTIF.erro)}</p><div class="panel-actions"><button class="secondary" onclick="carregarDestinatarios()">Tentar de novo</button></div></section>`;
+  if(NOTIF.carregando&&!NOTIF.lista.length)return h+'<section><p class="muted">Carregando…</p></section>';
+  h+=`<section><h3>Mensagem</h3>
+    <label style="margin-top:8px">Título (opcional)<input id="nt-titulo" maxlength="60" placeholder="Liga Resenha" value="${esc(NOTIF.titulo)}" oninput="NOTIF.titulo=this.value"></label>
+    <label style="margin-top:8px">Texto<textarea id="nt-texto" rows="4" maxlength="300" placeholder="Ex.: Etapa de sábado confirmada, chegar às 8h." oninput="NOTIF.texto=this.value;$('nt-conta').textContent=this.value.length+'/300'">${esc(NOTIF.texto)}</textarea></label>
+    <p class="muted" id="nt-conta" style="text-align:right">${NOTIF.texto.length}/300</p></section>`;
+  h+=`<section><h3>Para quem</h3>
+    <div class="seg" style="margin-top:8px"><button class="${NOTIF.todos?'on':''}" onclick="NOTIF.todos=true;render()">Todos (${com.length})</button><button class="${NOTIF.todos?'':'on'}" onclick="NOTIF.todos=false;render()">Escolher atletas</button></div>
+    ${NOTIF.todos?`<p class="muted" style="margin-top:8px">Vai para os ${com.length} atleta(s) com avisos ligados.</p>`:`
+    <input style="margin-top:10px" placeholder="Buscar atleta" value="${esc(NOTIF.busca)}" oninput="NOTIF.busca=this.value;const p=this.selectionStart;render();const i=$('nt-busca');if(i){i.focus();i.setSelectionRange(p,p)}" id="nt-busca">
+    <div class="notif-lista">${com.filter(filtra).map(x=>`<label class="notif-item"><input type="checkbox" ${NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
+    <div class="panel-actions"><button class="ghost mini" onclick="NOTIF.lista.filter(x=>x.com_aviso).forEach(x=>NOTIF.escolhidos.add(x.user_id));render()">Marcar todos</button><button class="ghost mini" onclick="NOTIF.escolhidos.clear();render()">Limpar</button></div>`}
+    ${sem.length?`<details style="margin-top:10px"><summary class="muted">${sem.length} sem avisos ligados (não recebem)</summary><p class="muted" style="margin-top:6px">${sem.map(x=>esc(x.nome)).join(', ')}</p></details>`:''}</section>`;
+  h+=`<section>${NOTIF.msg?`<p class="muted" role="status">${esc(NOTIF.msg)}</p>`:''}<div class="panel-actions"><button onclick="enviarNotificacao()"${!n||NOTIF.enviando?' disabled':''}>🔔 Enviar para ${n} atleta(s)</button></div></section>`;
+  return h;
+}
+async function enviarNotificacao(){
+  if(NOTIF.enviando)return;
+  const texto=NOTIF.texto.replace(/[ \t]+/g,' ').trim(),alvos=notifAlvos();
+  if(!texto)return alert('Escreva a mensagem antes de enviar.');
+  if(!alvos.length)return alert('Escolha pelo menos um atleta com avisos ligados.');
+  if(!confirm(`Enviar a notificação para ${alvos.length} atleta(s)?`))return;
+  NOTIF.enviando=true;NOTIF.msg='Enviando…';render();
+  try{
+    const {data,error}=await sb.rpc('push_enviar_manual',{p_titulo:NOTIF.titulo.trim()||null,p_texto:texto,p_destinos:NOTIF.todos?null:alvos.map(x=>x.user_id)});
+    if(error)throw error;
+    NOTIF.msg=data.enviados?`Notificação enviada para ${data.enviados} atleta(s).`:'Ninguém com avisos ligados entre os escolhidos; nada foi enviado.';
+    if(data.enviados){NOTIF.texto='';NOTIF.titulo=''}
+  }catch(e){NOTIF.msg='Não enviada: '+traduzErro(e)}
+  NOTIF.enviando=false;if(view==='notificacoes')render();
+}
 // tocar no aviso abre a tela Usuários
 function abrirPeloAviso(){if(ehDono())abrirUsuarios()}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&ev.data.abrir==='usuarios')abrirPeloAviso()});
@@ -725,7 +775,7 @@ function renderInicio(){
   const relampagos=porProximidade(lista.filter(x=>!x.temporada_id)),ativas=relampagos.filter(x=>x.status!=='arquivada'),arquivadas=relampagos.filter(x=>x.status==='arquivada');
   const tOrd=porProximidade(temporadas,t=>dataTemporada(t,lista)),tAtivas=tOrd.filter(t=>t.status!=='arquivada'),tArquivadas=tOrd.filter(t=>t.status==='arquivada');
   const antiga=ligaAntigaDoAparelho();
-  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button><button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}</section>`;
+  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button>${ehDono()?'<button class="secondary" onclick="abrirNotificacoes()">Notificações</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}</section>`;
   if(listaInfo.origem==='cache')h+=`<section class="tie-card tie-pending"><b>Sem conexão com o servidor</b><p class="muted" style="margin-top:6px">${listaInfo.em?'Mostrando a lista guardada neste aparelho em '+fmtDataHora(listaInfo.em)+'.':'Nenhuma lista guardada neste aparelho.'} (${esc(listaInfo.erro)})</p><div class="panel-actions"><button class="secondary" onclick="carregarLista()">Tentar novamente</button></div></section>`;
   if(antiga)h+=`<section class="tie-card tie-pending"><b>Liga da versão anterior encontrada neste aparelho</b>
    <p style="margin-top:6px">${antiga.d.names.length} atletas • ${esc(statusText(antiga.d))} • ${esc(antiga.d.names.slice(0,4).filter(Boolean).join(', '))}${antiga.d.names.filter(Boolean).length>4?'…':''}</p>
@@ -2545,8 +2595,8 @@ function heroActionHtml(){
   return '<button onclick="tab=\'Chave\';render()">VER CHAVE</button>';
 }
 function renderHome(){
-  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section>${resumoRodada()}<section><h2>Fluxo da competição</h2><div class="grid-4"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></section><section><h2>Atletas inscritos</h2><div class="list-card inscritos">${(()=>{const az=inscritosAZ(),vagos=S.names.length-az.length;
-    return az.map(({n,i},k)=>{const p=pagDe(i);return `<div>${String(k+1).padStart(2,'0')} • <span class="name">${esc(n)}</span>${p==='pago'?' <span class="chip pg-ok">Pago</span>':p==='isento'?' <span class="chip pg-isento">Isento</span>':''}</div>`}).join('')
+  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section>${resumoRodada()}<section><h2>Fluxo da competição</h2><div class="grid-4"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></section><section><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2>Atletas inscritos</h2>${botaoCobranca()}</div>${painelCobranca()}<div class="list-card inscritos">${(()=>{const az=inscritosAZ(),vagos=S.names.length-az.length;
+    return az.map(({n,i},k)=>{const p=pagDe(i);return `<div>${String(k+1).padStart(2,'0')} • <span class="name">${esc(n)}</span>${p==='pago'?' <span class="chip pg-ok">Pago</span>':p==='isento'?' <span class="chip pg-isento">Isento</span>':p==='pendente'?' <span class="chip pg-falta">Falta pagamento</span>':''}</div>`}).join('')
       +Array.from({length:vagos},(_,k)=>`<div>${String(az.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')})()}</div></section>`;
 }
 function renderGroups(){
@@ -2994,38 +3044,43 @@ function finRodadaDetalhe(){
     ${L?`<details style="margin-top:10px"><summary class="muted">Mudar o valor da inscrição desta rodada</summary><div class="row" style="margin-top:8px;align-items:end"><label style="flex:1">Valor (R$) <input id="fin-valor-rodada" inputmode="decimal" placeholder="vazio = valor padrão" value="${reaisCampo(r.valor_proprio)}"></label><button class="secondary" onclick="finValorRodada('${r.liga_id}')">Salvar valor</button></div></details>`:''}</section>
    <section><h3>Inscritos (${r.inscritos.length})</h3>${r.inscritos.length?`<div class="fin-lista">${r.inscritos.map((i,k)=>`<div class="fin-linha"><div class="fin-linha-txt"><b>${esc(i.nome)}</b>${i.status==='pago'?`<div class="muted">pagou ${reais(i.valor_centavos)}${i.pago_em?' em '+fmtData(i.pago_em):''}${L?` • <a href="#" onclick="finValorPago('${r.liga_id}',${k});return false">mudar valor</a>`:''}</div>`:''}</div>
       <div class="seg">${seg(i,k,'pago','Pago')}${seg(i,k,'pendente','Pendente')}${seg(i,k,'isento','Isento')}</div></div>`).join('')}</div>`:'<p class="muted" style="margin-top:8px">A liga ainda não tem atletas inscritos.</p>'}</section>
-   ${L&&r.inscritos.some(i=>i.status==='pendente')?finCobrancaHtml(r):''}
    <section><h3>Despesas e entradas da rodada</h3>${finListaLanc(lanc)}${finBotoesLanc(r.liga_id)}</section>
    <section><h3>Premiação da rodada</h3>${finListaPremios(prem)}${L?`<div class="panel-actions"><button class="secondary" onclick="finAbrirPremio(null,'${r.liga_id}',null)">+ Prêmio</button></div>`:''}</section>
    ${L&&!r.recebido&&!r.inscritos.some(i=>i.status!=='pendente')?`<p class="muted" style="text-align:center"><a href="#" onclick="finParar('${r.liga_id}');return false">Parar de cobrar inscrição desta rodada</a></p>`:''}`;
 }
-// aviso no celular para quem ainda não pagou a rodada (mensagem pronta ou digitada)
+// aviso no celular para quem ainda não pagou a liga (só o dono; fica no Painel da liga)
 let COB={liga:null};
-const cobPronta=r=>`Sua inscrição na ${COB.nome||r.nome} (${reais(COB.previa?COB.previa.valor_centavos:r.valor_centavos)}) ainda está pendente. Se já pagou, desconsidere este aviso.`;
-function finCobrancaHtml(r){
-  const pend=r.inscritos.filter(i=>i.status==='pendente').length;
-  if(COB.liga!==r.liga_id)return `<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">${pend} inscrito(s) pendente(s). Mande um aviso no celular de quem tem o app com os avisos ligados.</p><div class="panel-actions"><button class="secondary" onclick="finAbrirCobranca('${r.liga_id}')">🔔 Avisar pendentes</button></div></section>`;
-  if(COB.carregando)return '<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">Carregando…</p></section>';
-  if(COB.erro)return `<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">${esc(COB.erro)}</p><div class="panel-actions"><button class="ghost" onclick="COB={liga:null};render()">Fechar</button></div></section>`;
+const cobPronta=()=>`Sua inscrição na ${COB.nome} (${reais(COB.previa.valor_centavos)}) ainda está pendente. Se já pagou, desconsidere este aviso.`;
+const cobPendentes=()=>S?S.names.filter((n,i)=>String(n||'').trim()&&pagDe(i)==='pendente').length:0;
+function botaoCobranca(){
+  if(!ehDono()||!L||!pagLiga.cobranca||pagLiga.id!==L.id||!cobPendentes()||COB.liga===L.id)return '';
+  return `<button class="secondary mini" onclick="abrirCobranca()">🔔 Avisar quem não pagou</button>`;
+}
+function painelCobranca(){
+  if(!ehDono()||!L||COB.liga!==L.id)return '';
+  const fechar='<button class="ghost" onclick="COB={liga:null};render()">Fechar</button>';
+  if(COB.carregando)return '<div class="cobranca"><p class="muted">Carregando…</p></div>';
+  if(COB.erro)return `<div class="cobranca"><p class="muted">${esc(COB.erro)}</p><div class="panel-actions">${fechar}</div></div>`;
   const p=COB.previa.pendentes,com=p.filter(x=>x.com_aviso),sem=p.filter(x=>!x.com_aviso);
-  const ult=COB.previa.ultimo_envio?`<p class="muted" style="margin-top:6px">Último aviso desta rodada: ${fmtDataHora(COB.previa.ultimo_envio)}.</p>`:'';
-  return `<section class="cobranca"><h3>Avisar quem não pagou</h3>
-    <p style="margin-top:6px"><b>${com.length}</b> de ${p.length} pendente(s) recebem o aviso no celular${com.length?': '+com.map(x=>esc(x.nome)).join(', '):''}.</p>
+  const ult=COB.previa.ultimo_envio?`<p class="muted" style="margin-top:6px">Último aviso desta liga: ${fmtDataHora(COB.previa.ultimo_envio)}.</p>`:'';
+  return `<div class="cobranca"><h3>Avisar quem não pagou</h3>
+    <p style="margin-top:6px"><b>${com.length}</b> de ${p.length} com pagamento pendente recebem o aviso no celular${com.length?': '+com.map(x=>esc(x.nome)).join(', '):''}.</p>
     ${sem.length?`<p class="muted" style="margin-top:4px">Sem avisos ligados (mande pelo WhatsApp): ${sem.map(x=>esc(x.nome)+(x.tem_conta?'':' (sem conta no app)')).join(', ')}.</p>`:''}${ult}
     <div class="seg" style="margin-top:10px"><button class="${COB.modo==='pronta'?'on':''}" onclick="COB.modo='pronta';render()">Mensagem pronta</button><button class="${COB.modo==='propria'?'on':''}" onclick="COB.modo='propria';render()">Escrever mensagem</button></div>
-    ${COB.modo==='pronta'?`<p class="cob-previa"><b>Inscrição pendente</b><br>${esc(cobPronta(r))}</p>`:`<label style="margin-top:10px">Mensagem (até 300 letras)<textarea id="cob-texto" rows="3" maxlength="300" oninput="COB.texto=this.value;$('cob-conta').textContent=this.value.length+'/300'">${esc(COB.texto||'')}</textarea></label><p class="muted" id="cob-conta" style="text-align:right">${(COB.texto||'').length}/300</p>`}
+    ${COB.modo==='pronta'?`<p class="cob-previa"><b>Inscrição pendente</b><br>${esc(cobPronta())}</p>`:`<label style="margin-top:10px">Mensagem (até 300 letras)<textarea id="cob-texto" rows="3" maxlength="300" oninput="COB.texto=this.value;$('cob-conta').textContent=this.value.length+'/300'">${esc(COB.texto||'')}</textarea></label><p class="muted" id="cob-conta" style="text-align:right">${(COB.texto||'').length}/300</p>`}
     ${COB.msg?`<p class="muted" role="status" style="margin-top:6px">${esc(COB.msg)}</p>`:''}
-    <div class="panel-actions"><button onclick="finEnviarCobranca('${r.liga_id}')"${!com.length||COB.enviando?' disabled':''}>Enviar aviso${com.length?' para '+com.length:''}</button><button class="ghost" onclick="COB={liga:null};render()">Fechar</button></div></section>`;
+    <div class="panel-actions"><button onclick="enviarCobranca()"${!com.length||COB.enviando?' disabled':''}>Enviar aviso${com.length?' para '+com.length:''}</button>${fechar}</div></div>`;
 }
-async function finAbrirCobranca(liga){
-  const r=fin.rodadas.find(x=>x.liga_id===liga);
-  COB={liga,nome:r&&r.nome,carregando:true,modo:'pronta',texto:''};render();
+const cobNaTela=liga=>view==='liga'&&L&&L.id===liga;
+async function abrirCobranca(){
+  const liga=L.id;
+  COB={liga,nome:L.nome,carregando:true,modo:'pronta',texto:''};render();
   try{const {data,error}=await sb.rpc('push_cobranca_previa',{p_liga_id:liga});if(error)throw error;COB.previa=data}
   catch(e){COB.erro='Não foi possível ver os pendentes: '+traduzErro(e)}
-  COB.carregando=false;if(view==='financas')render();
+  COB.carregando=false;if(cobNaTela(liga))render();
 }
-async function finEnviarCobranca(liga){
-  if(COB.enviando)return;
+async function enviarCobranca(){
+  const liga=COB.liga;if(COB.enviando||!liga)return;
   const texto=COB.modo==='propria'?(COB.texto||'').replace(/[ \t]+/g,' ').trim():null;
   if(COB.modo==='propria'&&!texto)return alert('Escreva a mensagem antes de enviar.');
   const n=COB.previa.pendentes.filter(x=>x.com_aviso).length;
@@ -3036,7 +3091,7 @@ async function finEnviarCobranca(liga){
     COB.msg=data.enviados?`Aviso enviado para ${data.enviados} atleta(s).`:'Ninguém com avisos ligados está pendente agora; nada foi enviado.';
     COB.previa.ultimo_envio=data.enviados?new Date().toISOString():COB.previa.ultimo_envio;
   }catch(e){COB.msg='Aviso não enviado: '+traduzErro(e)}
-  COB.enviando=false;if(view==='financas')render();
+  COB.enviando=false;if(cobNaTela(liga))render();
 }
 function finListaPremios(ps){
   if(!ps.length)return '<p class="muted" style="margin-top:8px">Nenhum prêmio previsto.</p>';
@@ -3181,6 +3236,7 @@ function render(){
   if(view==='erro')h='<section><h2>Não foi possível iniciar</h2><p class="muted">O app não conseguiu carregar os componentes necessários. Verifique a conexão e recarregue a página.</p><div class="panel-actions"><button onclick="location.reload()">Recarregar</button></div></section>';
   if(view==='acesso')h=renderAcesso();
   if(view==='usuarios')h=renderUsuarios();
+  if(view==='notificacoes')h=renderNotificacoes();
   if(view==='inicio')h=renderInicio();
   if(view==='nova')h=renderNova();
   if(view==='atletas')h=renderAtletas();

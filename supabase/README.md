@@ -55,6 +55,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    20. `supabase/migrations/20261129000008_permissao_placares.sql` (permissão "Placares no dia da liga": só lança placares, desempates, W.O. e trocas em liga sorteada)
    21. `supabase/migrations/20261129000009_avisos_push.sql` (avisos no celular do dono quando alguém pede acesso ou senha nova; liga a extensão pg_net; o dono edita o nome de uma conta com `renomear_acesso`)
    22. `supabase/migrations/20261129000010_avisos_atletas.sql` (avisos no celular dos atletas: aprovação do acesso e aviso de inscrição pendente enviado pelo Finanças)
+   23. `supabase/migrations/20261129000011_notificacoes_manuais.sql` (Notificações: o dono escreve a mensagem e escolhe quem recebe)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.
@@ -154,9 +155,17 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
 
 - Quem tem conta, mesmo aguardando aprovação, vê **Ativar avisos** na espera e no topo da consulta. **Agora não** esconde o convite naquele aparelho.
 - Ao ser aprovado, o atleta recebe **Acesso aprovado** no celular.
-- No Finanças → Rodadas → rodada, quem tem **Financeiro: lançar** usa **Avisar quem não pagou**. Antes de enviar, a tela mostra quem recebe o aviso e quem precisa ser avisado pelo WhatsApp.
+- (Até a v7.13.0 ficava no Finanças; a partir da v7.14.0 fica no Painel da liga e é só do dono.) No Finanças → Rodadas → rodada, quem tinha **Financeiro: lançar** usava **Avisar quem não pagou**. Antes de enviar, a tela mostra quem recebe o aviso e quem precisa ser avisado pelo WhatsApp.
   - Mensagem pronta: "Sua inscrição na <rodada> (R$ x) ainda está pendente. Se já pagou, desconsidere este aviso."
   - Ou mensagem escrita na hora, com até 300 letras.
   - A mesma rodada só pode ser avisada de novo depois de 10 minutos.
 - O aviso de inscrição pendente vai só para quem está pendente, tem conta aprovada ligada ao atleta e tem os avisos ligados.
 - `push_avisos.destinos` diz quem recebe. Sem destinos, o aviso vai para os celulares do dono.
+
+## Notificações escritas pelo dono (v7.14.0)
+
+- No painel, o botão **Notificações** só aparece para o dono. Nele você escreve um título (opcional; sem título vai "Liga Resenha") e um texto de até 300 letras.
+- Você escolhe quem recebe: **Todos** (as contas aprovadas com avisos ligados) ou **Escolher atletas** (um ou vários, com busca).
+- Quem não ativou os avisos aparece separado, com a indicação de que não recebe.
+- Limite: 10 mensagens por hora (`push_enviar_manual`, `push_destinatarios`).
+- Aviso de pagamento pendente: agora fica no **Painel da liga**, ao lado de "Atletas inscritos", e é só do dono. A lista de inscritos mostra as tags Pago, Isento e **Falta pagamento**. O Finanças não tem mais essa opção.

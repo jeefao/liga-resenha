@@ -115,15 +115,13 @@ describe('aviso de inscrição pendente', () => {
     await expect(dono('select public.push_cobrar_pendentes($1, $2) as r', [id, 'x'.repeat(301)])).rejects.toThrow(/texto_longo/);
   });
 
-  it('só quem lança no financeiro envia; rodada sem cobrança é recusada', async () => {
+  it('só o dono avisa (nem quem lança no financeiro); rodada sem cobrança é recusada', async () => {
     const bia = await aprovarSub();
     const id = await rodada(bia);
     await expect(sub('select public.push_cobrar_pendentes($1) as r', [id])).rejects.toThrow(/sem_permissao|acesso_negado/);
-    await expect(sub('select public.push_cobranca_previa($1) as r', [id])).rejects.toThrow(/sem_permissao|acesso_negado/);
-    await dono(`select public.definir_admin($1, true, array['financeiro_ver']) as r`, [SUB]);
+    await dono(`select public.definir_admin($1, true, array['ligas', 'financeiro_ver', 'financeiro_lancar']) as r`, [SUB]);
     await expect(sub('select public.push_cobrar_pendentes($1) as r', [id])).rejects.toThrow(/sem_permissao/);
-    await dono(`select public.definir_admin($1, true, array['financeiro_ver', 'financeiro_lancar']) as r`, [SUB]);
-    expect(await sub('select public.push_cobrar_pendentes($1) as r', [id])).toEqual({ enviados: 0 });
+    await expect(sub('select public.push_cobranca_previa($1) as r', [id])).rejects.toThrow(/sem_permissao/);
     await expect(dono('select public.push_cobrar_pendentes($1) as r', [crypto.randomUUID()])).rejects.toThrow(/rodada_sem_cobranca/);
     expect(ADMIN).toBeTruthy();
   });

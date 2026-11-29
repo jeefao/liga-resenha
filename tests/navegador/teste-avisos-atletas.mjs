@@ -71,16 +71,19 @@ try {
   await clica('Agora não'); await espera(200);
   check('"Agora não" esconde e lembra', !(await main()).includes('Ativar avisos') && (await ev(() => localStorage.getItem('lr6:avisos-dispensado'))) === 'true');
 
-  // ---- 3. Finanças: avisar quem não pagou
+  // ---- 3. Painel da liga: tags de pagamento e aviso para quem não pagou (só o dono)
   await entrar('admin@teste', 'aprovado');
-  await ev(() => { __db.push = { 'https://push.exemplo/bia': { user_id: 'u-bia@teste', p256dh: 'x', auth: 'y' } }; });
-  await ev(() => { abrirFinancas(); finTab = 'Rodadas'; }); await espera(400);
-  await ev(() => { finRodadaId = 'lc'; render(); }); await espera(200);
-  check('Finanças: seção "Avisar quem não pagou" na rodada', (await main()).includes('Avisar quem não pagou'));
-  await clica('Avisar pendentes'); await espera(400);
+  await ev(() => { __db.push = { 'https://push.exemplo/bia': { user_id: 'u-bia@teste', p256dh: 'x', auth: 'y' } }; __db.fin.inscricoes['lc|ac'] = { liga_id: 'lc', chave: 'ac', nome: 'Caio Sem Conta', atleta_id: 'ac', status: 'isento', valor_centavos: 0 }; });
+  await ev(() => abrirLiga('lc')); await espera(600);
+  await ev(() => { tab = 'Painel'; render(); }); await espera(300);
+  const insc = () => ev(() => document.querySelector('.list-card.inscritos').innerText);
+  t = await insc();
+  check('Painel: tag "Falta pagamento" em quem não pagou e "Isento"', /Bia Teste\s*Falta pagamento/.test(t) && /Caio Sem Conta\s*Isento/.test(t) && /Dudu Avulso\s*Falta pagamento/.test(t), t);
+  check('Painel: botão de aviso ao lado de "Atletas inscritos"', await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]')));
+  await clica('Avisar quem não pagou'); await espera(500);
   t = await main();
-  check('prévia: 1 de 3 recebe; mostra quem mandar pelo WhatsApp', t.includes('1 de 3 pendente(s) recebem') && t.includes('Bia Teste') && t.includes('Caio Sem Conta (sem conta no app)') && t.includes('Dudu Avulso'), (await ev(() => (document.querySelector('.cobranca')||{}).innerText + JSON.stringify(COB))));
-  check('mensagem pronta com nome e valor da rodada', t.includes('Sua inscrição na Etapa Cobrada (R$') && t.includes('50,00) ainda está pendente'));
+  check('prévia: 1 de 2 recebe; mostra quem mandar pelo WhatsApp', t.includes('1 de 2 com pagamento pendente recebem') && t.includes('Sem avisos ligados (mande pelo WhatsApp): Dudu Avulso (sem conta no app)'), await ev(() => (document.querySelector('.cobranca') || {}).innerText));
+  check('mensagem pronta com nome e valor da liga', t.includes('Sua inscrição na Etapa Cobrada (R$') && t.includes('50,00) ainda está pendente'));
   await page.screenshot({ path: SAIDA + '/avisos-cobranca.png', fullPage: true });
   await clica('Enviar aviso para 1'); await espera(400);
   check('envia a mensagem pronta e confirma depois do servidor', (await ev(() => (__db.cobrancas || []).length)) === 1 && (await ev(() => __db.cobrancas[0].texto)) === null && (await main()).includes('Aviso enviado para 1 atleta(s).'));
@@ -91,14 +94,20 @@ try {
   check('contador de letras', (await ev(() => document.getElementById('cob-conta').textContent)) === '21/300');
   await clica('Enviar aviso para 1'); await espera(400);
   check('envia a mensagem digitada', (await ev(() => __db.cobrancas[0] && __db.cobrancas[0].texto)) === 'Pix até sexta, valeu!');
+  await ev(() => { abrirFinancas(); finTab = 'Rodadas'; }); await espera(400);
+  await ev(() => { finRodadaId = 'lc'; render(); }); await espera(200);
+  t = await main();
+  check('Finanças não tem mais o aviso', t.includes('Inscritos (3)') && !t.includes('Avisar quem não pagou'), t.slice(0, 300));
   check('sem convite de avisos para o administrador na consulta', !(await ev(() => { abrirConsulta(); return avisoAtleta(); })));
   await espera(400);
 
-  // ---- 4. quem só vê o financeiro não envia aviso
+  // ---- 4. administrador com ligas e financeiro (não dono) não vê o botão
   await entrar('fv@teste', 'aprovado');
-  await ev(() => { Object.assign(__db.contas['fv@teste'], { admin: true, permissoes: ['financeiro_ver'] }); return verificarAcesso(); }); await espera(600);
-  await ev(() => { finTab = 'Rodadas'; finRodadaId = 'lc'; render(); }); await espera(300);
-  t = await main(); check('"Financeiro: ver" não vê o aviso de cobrança', (await ev(() => view)) === 'financas' && t.includes('Inscritos (3)') && !t.includes('Avisar quem não pagou'), t.slice(0, 300));
+  await ev(() => { Object.assign(__db.contas['fv@teste'], { admin: true, permissoes: ['ligas', 'financeiro_ver', 'financeiro_lancar'] }); return verificarAcesso(); }); await espera(600);
+  await ev(() => abrirLiga('lc')); await espera(600);
+  await ev(() => { tab = 'Painel'; render(); }); await espera(300);
+  t = await insc();
+  check('não dono vê as tags, mas não o botão de aviso', t.includes('Falta pagamento') && !(await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]'))), t);
   check('sem erros de script', !erros.length, erros.join(' | '));
 } catch (e) { falhas.push('erro: ' + e.message); }
 finally { await browser.close(); srv.close(); }
