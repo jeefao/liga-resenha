@@ -21,7 +21,7 @@ describe('permissões dos administradores', () => {
   it('o dono tem todas as permissões', async () => {
     expect(await dono('select public.meu_acesso() as r')).toEqual({
       logado: true, admin: true, status: 'aprovado', dono: true,
-      permissoes: ['ligas', 'temporadas', 'atletas', 'financeiro_ver', 'financeiro_lancar'],
+      permissoes: ['ligas', 'placares', 'temporadas', 'atletas', 'financeiro_ver', 'financeiro_lancar'],
     });
   });
 

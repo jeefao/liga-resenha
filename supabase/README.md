@@ -52,6 +52,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    17. `supabase/migrations/20261129000005_financeiro_liga_apagada.sql` (Finanças: a cobrança da rodada some quando a liga é apagada de vez e não tem dinheiro ligado)
    18. `supabase/migrations/20261129000006_situacao_pagamentos.sql` (situação do pagamento de cada inscrito, para as tags das listas)
    19. `supabase/migrations/20261129000007_regulamento_e_exportacao.sql` (regulamento da temporada em texto e/ou PDF, e backup completo para o dono)
+   20. `supabase/migrations/20261129000008_permissao_placares.sql` (permissão "Placares no dia da liga": só lança placares, desempates, W.O. e trocas em liga sorteada)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.
@@ -127,3 +128,13 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
   último backup feito naquele aparelho.
 - O backup é uma cópia para guardar fora do celular. Voltar dados a partir dele não é automático: em caso de perda,
   a restauração é feita com ajuda técnica.
+
+## Administradores restritos: placares e financeiro (v7.11.0)
+
+- Nova permissão `placares`. Sem `ligas`, o `salvar_liga` só aceita a liga sorteada (`status` andamento e
+  `dados.status` drawn) e só mudanças de placares, desempates, W.O., trocas e sorteio de duplas da etapa especial:
+  nomes, ids, sorteio dos grupos, encerrar, nome, data e arquivar são recusados (`sem_permissao`). Criar liga e
+  lixeira continuam exigindo `ligas`.
+- No app, o administrador sem Ligas, Temporadas e Atletas não vê o painel de administração: quem tem `placares`
+  vê só "Ligas para lançar placares" e as abas Jogos, Classificação, Mata-mata e Chave; quem tem só financeiro entra
+  direto nas Finanças. Marcar "Financeiro: lançar" marca junto "Financeiro: ver".

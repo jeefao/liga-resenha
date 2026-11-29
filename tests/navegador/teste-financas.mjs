@@ -115,7 +115,7 @@ try {
   await ev((e) => { Object.assign(__db.fin, JSON.parse(e)); __db.ligas.lf = { id: 'lf', nome: 'Relâmpago Finanças', data: '2026-12-05', participantes: 16, status: 'preparacao', etapa: 'cadastro', versao: 1, dados: { names: ['Ana Teste', 'Bia Teste', 'Caio Teste', 'Duda Teste', ...Array(12).fill('')], ids: Array(16).fill(null) } };
     Object.assign(__db.contas['m@teste'], { admin: true, permissoes: ['financeiro_ver'] }); }, estado);
   await ev(() => verificarAcesso()); await espera(300);
-  check('membro com "ver" tem o botão Finanças', await temBotaoFin());
+  check('membro só com financeiro entra direto nas Finanças', (await ev(() => view)) === 'financas');
   await ev(() => abrirFinancas()); await espera(300); t = await txt();
   check('membro com "ver" vê o caixa', t.includes('Caixa atual\n' + R('68,00')));
   check('membro com "ver" não tem + Despesa', !t.includes('+ Despesa') && !t.includes('+ Entrada'));

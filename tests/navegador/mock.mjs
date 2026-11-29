@@ -8,7 +8,7 @@ export const MOCK = () => {
   const sessaoDe = () => (atual ? { user: { id: atual.id, email: atual.email } } : null);
   const ehAdmin = () => !!(atual && atual.admin);
   const exigeAdmin = () => { if (!(atual && atual.dono)) throw { message: ehAdmin() ? 'sem_permissao' : 'acesso_negado' }; };
-  const TODAS = ['ligas', 'temporadas', 'atletas', 'financeiro_ver', 'financeiro_lancar'];
+  const TODAS = ['ligas', 'placares', 'temporadas', 'atletas', 'financeiro_ver', 'financeiro_lancar'];
   const contaPorId = (id) => Object.values(contas).find((x) => x.id === id);
   const meuAcesso = () => {
     if (!atual) return { logado: false };
@@ -90,6 +90,11 @@ export const MOCK = () => {
       const l = db.ligas[p.p_id];
       if (l.versao !== p.p_versao_esperada) return { ok: false, conflito: true, versao_servidor: l.versao };
       if (l.status === 'finalizada' && !p.p_motivo) throw { message: 'motivo_obrigatorio' };
+      if (atual && atual.admin && !atual.dono && !(atual.permissoes || []).includes('ligas')) {
+        const d = p.p_dados;
+        if (!(atual.permissoes || []).includes('placares') || l.status !== 'andamento' || l.dados.status !== 'drawn' || p.p_nome || (p.p_status && p.p_status !== 'andamento')
+          || (d && (JSON.stringify(d.names) !== JSON.stringify(l.dados.names) || d.status !== 'drawn' || !d.drawn))) throw { message: 'sem_permissao' };
+      }
       Object.assign(l, { dados: p.p_dados ?? l.dados, status: p.p_status ?? l.status, etapa: p.p_etapa ?? l.etapa, versao: l.versao + 1, atualizado_em: agora(), participantes: (p.p_dados ?? l.dados).names.length });
       (window.__eventos ||= []).push(...(p.p_eventos || []).map((e) => ({ ...e, motivo: p.p_motivo })));
       return resumo(l);

@@ -1,4 +1,4 @@
-const APP_VERSION='7.10.0';
+const APP_VERSION='7.11.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -162,7 +162,7 @@ function atualizarListaGuardada(meta){
 /* ---------- Salvamento online ---------- */
 function setSync(estado,msg=''){sync={estado,msg};renderSync()}
 function persist(eventos=[],motivo=null){
-  if(meuAcesso&&meuAcesso.admin&&!pode('ligas')){alert('Você não tem permissão para alterar ligas. Nada foi gravado.');if(L)abrirLiga(L.id,{ignorarCache:true});return}
+  if(meuAcesso&&meuAcesso.admin&&!pode('ligas')&&!(pode('placares')&&S&&S.status==='drawn'&&L&&L.status!=='arquivada')){alert('Você não tem permissão para esta alteração. Nada foi gravado.');if(L)abrirLiga(L.id,{ignorarCache:true});return}
   fila.pendente=true;
   fila.eventos.push(...eventos.map(e=>({tipo:e.tipo,descricao:String(e.descricao).slice(0,500)})));
   if(fila.eventos.length>100){const n=fila.eventos.length-90;fila.eventos=[{tipo:'alteracao',descricao:n+' alterações feitas sem conexão'},...fila.eventos.slice(-90)]}
@@ -307,8 +307,8 @@ function entrarNaLiga(){
   CONFRONTO_DIRETO=false;ESPECIAL=false;
   if(L.temporada_id){const t=(T&&T.id===L.temporada_id)?T:temporadas.find(x=>x.id===L.temporada_id);CONFRONTO_DIRETO=t?regrasCompletas(t.regras).confronto_direto:true;
     ESPECIAL=ehEspecial(L,t&&regrasCompletas(t.regras),S)}
-  const salva=lsGet('lr6:aba:'+L.id);
-  tab=tabs.includes(salva)?salva:(ABA_DA_ETAPA[L.etapa]||'Painel');
+  const salva=lsGet('lr6:aba:'+L.id),tl=tabsLiga(),pad=ABA_DA_ETAPA[L.etapa]||'Painel';
+  tab=tl.includes(salva)?salva:tl.includes(pad)?pad:tl[0];
   render();
 }
 function voltarInicio(forcar=false){
@@ -318,7 +318,7 @@ function voltarInicio(forcar=false){
   }
   const tid=L&&L.temporada_id;
   L=null;S=null;historico=null;fila={pendente:false,eventos:[],motivo:null};sync={estado:'',msg:''};CONFRONTO_DIRETO=false;ESPECIAL=false;
-  if(tid){fecharModal();abrirTemporada(tid);return}
+  if(tid&&!ehRestrito()){fecharModal();abrirTemporada(tid);return}
   fecharModal();view='inicio';render();carregarLista();
 }
 
@@ -330,16 +330,21 @@ async function sair(){
 
 /* ---------- Permissões dos administradores ---------- */
 // O dono pode tudo; os outros administradores só o que o dono marcou. O servidor confere de novo.
-const PERMISSOES=[['ligas','Ligas e jogos','criar ligas e etapas, inscrever, sortear, lançar placares, encerrar, lixeira'],['temporadas','Temporadas','criar e editar temporadas, regras, datas previstas, ajustes de pontos'],['atletas','Cadastro de atletas','criar e editar atletas'],['financeiro_ver','Financeiro: ver','abrir a página do financeiro'],['financeiro_lancar','Financeiro: lançar','registrar valores no financeiro']];
+const PERMISSOES=[['ligas','Ligas e jogos','criar ligas e etapas, inscrever, sortear, lançar placares, encerrar, lixeira'],['placares','Placares no dia da liga','só nas ligas já sorteadas: lançar placares, desempates, W.O., trocas de atleta e sorteio de duplas da etapa especial. Não cria, não sorteia os grupos, não encerra e não apaga'],['temporadas','Temporadas','criar e editar temporadas, regras, datas previstas, ajustes de pontos'],['atletas','Cadastro de atletas','criar e editar atletas'],['financeiro_ver','Financeiro: ver','abrir a página do financeiro'],['financeiro_lancar','Financeiro: lançar','registrar valores no financeiro']];
 const ehDono=()=>!!(meuAcesso&&meuAcesso.admin&&meuAcesso.dono);
 const pode=a=>!!(meuAcesso&&meuAcesso.admin&&(meuAcesso.dono||(meuAcesso.permissoes||[]).includes(a)));
+// administrador sem Ligas, Temporadas e Atletas não vê o painel de administração: só o que foi marcado (placares e/ou finanças)
+const ehRestrito=()=>!!(meuAcesso&&meuAcesso.admin&&!meuAcesso.dono&&!['ligas','temporadas','atletas'].some(a=>(meuAcesso.permissoes||[]).includes(a)));
+const soPlacar=()=>pode('placares')&&!pode('ligas');
+const tabsLiga=()=>soPlacar()?['Jogos','Classificação','Mata-mata','Chave']:tabs;
 // botões que gravam: função chamada no clique → permissão necessária ('dono' = só o dono)
-const ACAO_PERMISSAO={ligas:"criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle sortearDuplasTela desfazerGrupoTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO novoAtletaParaWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
+const ACAO_PERMISSAO={ligas:"criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle desfazerGrupoTela novoAtletaParaWO removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
+  placares:"sortearDuplasTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao",
   temporadas:"criarTemporada mudarStatusTemporada salvarRegras salvarRegTexto escolherRegPdf importarRegPdf removerRegPdf salvarDataPrevista adicionarAjuste removerAjuste",
   atletas:"abrirAtletaForm salvarAtletaForm",
   financeiro_lancar:"finAbrirLanc finSalvarLanc finExcluirLanc finBaixar finMarcar finValorPago finSalvarValorPago finCobrar finParar finValorRodada finSalvarAjustes finSalvarValorTemp finAbrirPremio finSalvarPremio finExcluirPremio finPagarPremio",dono:"apagarDeVez esvaziarLixeira apagarAtleta apagarTemporada abrirUsuarios responderSenha exportarBackup"};
 const FN_PERMISSAO={};for(const [a,l] of Object.entries(ACAO_PERMISSAO))for(const f of l.split(' '))FN_PERMISSAO[f]=a;
-function permitido(a){return a==='dono'?ehDono():pode(a)}
+function permitido(a){return a==='dono'?ehDono():a==='placares'?pode('ligas')||pode('placares'):pode(a)}
 function areaDoClique(c){
   if(/^view='nova'/.test(c)||/\$\('imp'\)/.test(c))return 'ligas';
   if(/^view='nova-temporada'/.test(c))return 'temporadas';
@@ -349,7 +354,7 @@ function areaDoClique(c){
 function aplicarPermissoes(){
   if(!meuAcesso||!meuAcesso.admin||ehDono()||emConsulta())return;
   document.querySelectorAll('#main [onclick],#lifecycle [onclick],#modal [onclick]').forEach(e=>{const a=areaDoClique(e.getAttribute('onclick'));if(a&&!permitido(a))e.remove()});
-  const trava=(view==='liga'&&!pode('ligas'))||(view==='temporada'&&!pode('temporadas'))||(view==='financas'&&!pode('financeiro_lancar'));
+  const trava=(view==='liga'&&!pode('ligas')&&!pode('placares'))||(view==='temporada'&&!pode('temporadas'))||(view==='financas'&&!pode('financeiro_lancar'));
   if(trava)document.querySelectorAll('#main input:not([type=checkbox][data-leitura]),#main select,#main textarea').forEach(e=>{if(!e.closest('[data-leitura]'))e.disabled=true});
 }
 
@@ -390,6 +395,8 @@ async function verificarAcesso(){
 }
 function abrirAdministracao(){
   T=null;TE=[];L=null;S=null;CONFRONTO_DIRETO=false;ESPECIAL=false;pontosCache.clear();
+  // quem só cuida das finanças entra direto nelas
+  if(ehRestrito()&&!pode('placares')&&pode('financeiro_ver')){carregarLista();abrirFinancas();return}
   view='inicio';render();carregarLista();carregarAtletas();conferirPendentes();
 }
 async function entrarAtleta(ev){
@@ -541,12 +548,13 @@ function blocoAdmin(a){
   return `<details style="margin-top:10px"${a.admin?' open':''}><summary><b>${a.admin?'Administrador — permissões':'Tornar administrador'}</b></summary>
    <label style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;margin-top:8px;font-weight:400"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:2px 0 0;padding:0" id="adm-${u}"${a.admin?' checked':''} onchange="document.getElementById('perms-${u}').style.opacity=this.checked?1:.4"> <span><b>É administrador</b> <span class="muted">(entra na administração do app)</span></span></label>
    <div id="perms-${u}" style="margin:6px 0 0 4px;opacity:${a.admin?1:.4}">${PERMISSOES.map(([k,t,d])=>`<label style="display:flex;flex-direction:row;gap:10px;align-items:flex-start;margin-top:8px;font-weight:400"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:2px 0 0;padding:0" data-perm="${k}"${per.includes(k)?' checked':''}> <span><b>${t}</b><br><span class="muted">${d}</span></span></label>`).join('')}</div>
-   <p class="muted" style="margin-top:8px">Só você mexe na aba Usuários e apaga de vez.</p>
+   <p class="muted" style="margin-top:8px">Só você mexe na aba Usuários e apaga de vez. Sem Ligas, Temporadas e Atletas, a pessoa não vê o painel de administração: entra só no que foi marcado (Placares e/ou Financeiro).</p>
    <div class="panel-actions"><button class="secondary" onclick="salvarAdmin('${u}')">Salvar permissões</button></div></details>`;
 }
 async function salvarAdmin(uid){
   const a=acessos.find(x=>x.user_id===uid);if(!a||ocupado)return;
   const ehAdm=$('adm-'+uid).checked,perms=[...$('perms-'+uid).querySelectorAll('[data-perm]:checked')].map(e=>e.dataset.perm);
+  if(perms.includes('financeiro_lancar')&&!perms.includes('financeiro_ver'))perms.push('financeiro_ver'); // quem lança precisa ver
   if(!ehAdm&&a.admin&&!confirm('Tirar '+a.nome_informado+' da administração? Ele continua vendo a página de consulta.'))return;
   ocupado=true;
   try{const {error}=await sb.rpc('definir_admin',{p_user_id:uid,p_admin:ehAdm,p_permissoes:perms});if(error)throw error;ocupado=false;await carregarAcessos();alert(ehAdm?'Permissões de '+a.nome_informado+' salvas.':a.nome_informado+' não é mais administrador.')}
@@ -602,7 +610,18 @@ function ligaCard(x){
     <button class="ghost" onclick="moverParaLixeira('${x.id}')">🗑 Lixeira</button>
    </div></div>`;
 }
+function renderInicioRestrito(){
+  const pl=pode('placares'),fin=pode('financeiro_ver');
+  const acesso=[pl&&'lançar placares nas ligas sorteadas',fin&&(pode('financeiro_lancar')?'cuidar das finanças':'ver as finanças')].filter(Boolean);
+  let h=`<section><h2>Olá${meuAcesso.nome?', '+esc(meuAcesso.nome):''}</h2><p class="muted" style="margin-top:4px">${acesso.length?'Seu acesso: '+acesso.join(' e ')+'.':'Nenhuma área liberada para você ainda. Fale com o organizador.'}</p>
+   <div class="atalhos" style="margin-top:10px">${fin?'<button onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button>${pl?'<button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>':''}</div></section>`;
+  if(pl){const ls=porProximidade(lista.filter(x=>x.status==='andamento'&&['grupos','mata_mata'].includes(x.etapa)));
+    h+=`<section><h2>Ligas para lançar placares</h2>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:6px">Carregando…</p>':ls.length?'<div class="ligas-list" style="margin-top:10px">'+ls.map(x=>`<div class="liga-card"><h3>${esc(x.nome)}</h3><p class="muted">${x.etapa_numero?'Etapa '+x.etapa_numero+' da temporada • ':''}${fmtData(x.data)} • ${x.participantes} atletas • ${esc(ETAPA_LABEL[x.etapa]||'')}</p><div class="panel-actions"><button onclick="abrirLiga('${x.id}')">LANÇAR PLACARES</button></div></div>`).join('')+'</div>':'<p class="muted" style="margin-top:6px">Nenhuma liga sorteada em andamento agora. A liga aparece aqui depois que o organizador faz o sorteio dos grupos.</p>'}</section>`}
+  h+=`<p class="muted" style="text-align:center;margin-top:14px">${usuario&&usuario.email?'Conectado como '+esc(usuario.email)+' • ':''}<a href="#" onclick="sair();return false">Sair</a></p>`;
+  return h;
+}
 function renderInicio(){
+  if(ehRestrito())return renderInicioRestrito();
   const relampagos=porProximidade(lista.filter(x=>!x.temporada_id)),ativas=relampagos.filter(x=>x.status!=='arquivada'),arquivadas=relampagos.filter(x=>x.status==='arquivada');
   const tOrd=porProximidade(temporadas,t=>dataTemporada(t,lista)),tAtivas=tOrd.filter(t=>t.status!=='arquivada'),tArquivadas=tOrd.filter(t=>t.status==='arquivada');
   const antiga=ligaAntigaDoAparelho();
@@ -2756,7 +2775,7 @@ function renderLifecycle(){
   else if(S.status==='ended')acoes='<button class="secondary" onclick="corrigirResultados()">CORRIGIR RESULTADOS</button><button class="secondary" onclick="duplicarLiga(L.id)">DUPLICAR LIGA</button>';
   else acoes='<button class="secondary" onclick="endLeague()">ENCERRAR LIGA</button>';
   acoes+='<button class="secondary" onclick="abrirWhatsApp()">📤 WHATSAPP</button>';
-  $('lifecycle').innerHTML=`<section class="header-card"><button class="ghost" onclick="voltarInicio()">${L.temporada_id?'← Temporada':'← Minhas Ligas'}</button>
+  $('lifecycle').innerHTML=`<section class="header-card"><button class="ghost" onclick="voltarInicio()">${L.temporada_id&&!ehRestrito()?'← Temporada':ehRestrito()?'← Início':'← Minhas Ligas'}</button>
    <h2 style="margin:12px 0 2px">${esc(L.nome)}</h2>
    <p class="muted">${L.etapa_numero?'Etapa '+L.etapa_numero+' da temporada • ':''}${fmtData(L.data)} • ${capacity()} atletas • <span class="chip st-${st}">${STATUS_LABEL[st]}</span></p>
    <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><div><div class="status-chip">${statusText()}</div><p class="muted" style="margin-top:8px">${progressSummary()}</p></div><div class="row">${acoes}</div></div></section>`;
@@ -3056,7 +3075,8 @@ function render(){
     lsSet('lr6:aba:'+L.id,tab);
     renderLifecycle();
     $('nav').style.display='';
-    $('nav').innerHTML=tabs.map(t=>`<button class="${t===tab?'active':'secondary'}" onclick="tab='${t}';render()">${t}</button>`).join('');
+    if(!tabsLiga().includes(tab))tab=tabsLiga()[0];
+    $('nav').innerHTML=tabsLiga().map(t=>`<button class="${t===tab?'active':'secondary'}" onclick="tab='${t}';render()">${t}</button>`).join('');
     if(tab==='Painel')h=renderHome();
     if(tab==='Atletas')h=renderAtletasLiga();
     if(tab==='Grupos')h=renderGroups();
