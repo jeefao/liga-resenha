@@ -240,3 +240,6 @@ button.mini{padding:4px 9px;font-size:12px}
 .regulamento h3{margin:14px 0 4px}
 .regulamento p{margin:6px 0}
 .regulamento ul{margin:4px 0 8px 18px;padding:0}
+.aviso-atleta{margin-top:10px;padding:10px 12px;border:1px solid #334155;border-radius:12px;background:rgba(250,204,21,.06)}
+.aviso-atleta .panel-actions{margin-top:8px}
+.cob-previa{margin-top:10px;padding:10px 12px;border-left:3px solid #facc15;background:rgba(148,163,184,.08);border-radius:8px}

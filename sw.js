@@ -1,7 +1,7 @@
 // Liga Resenha V6 — service worker
 // Troque o número de CACHE a cada publicação.
 // Os dados das ligas (Supabase, outro domínio) NUNCA passam por este cache.
-const CACHE='liga-resenha-v6-pwa-32';
+const CACHE='liga-resenha-v6-pwa-33';
 const ASSETS=['./','./index.html','./app.js','./app.css','./logo.png','./manifest.webmanifest','./vendor/supabase-2.119.0.js','./icon-192.png','./icon-512.png','./icon-maskable.png'];
 
 self.addEventListener('install',e=>e.waitUntil(
@@ -38,19 +38,19 @@ self.addEventListener('fetch',e=>{
   e.respondWith(caches.match(req,{ignoreSearch:true}).then(r=>r||fetch(req)));
 });
 
-// Avisos no celular do dono (pedido de acesso / senha nova)
+// Avisos no celular: pedidos de acesso/senha (dono), aprovação e inscrição pendente (atletas)
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{}}catch{d={body:e.data&&e.data.text()}}
   e.waitUntil(self.registration.showNotification(d.title||'Liga Resenha',{
-    body:d.body||'',tag:d.tag,icon:'./icon-192.png',badge:'./icon-192.png',data:{url:d.url||'#usuarios'}
+    body:d.body||'',tag:d.tag,icon:'./icon-192.png',badge:'./icon-192.png',data:{url:d.url||''}
   }));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const alvo=new URL('./'+((e.notification.data&&e.notification.data.url)||''),self.registration.scope).href;
+  const url=(e.notification.data&&e.notification.data.url)||'',alvo=new URL('./'+url,self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
     const c=cs.find(x=>x.url.startsWith(self.registration.scope));
-    if(c){c.postMessage({abrir:'usuarios'});return c.focus()}
+    if(c){if(url==='#usuarios')c.postMessage({abrir:'usuarios'});return c.focus()}
     return self.clients.openWindow(alvo);
   }));
 });

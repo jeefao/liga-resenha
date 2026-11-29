@@ -55,6 +55,10 @@ export const MOCK = () => {
   const finVal = (v) => { if (v == null || v < 0 || v > 100000000) throw { message: 'valor_invalido' }; };
   const finInscritos = (d) => { const vistos = new Set(), out = []; ((d && d.names) || []).forEach((n, i) => { n = (n || '').trim(); if (!n) return; const id = (d.ids && d.ids[i]) || null; const chave = id || 'nome:' + n.toLowerCase(); if (vistos.has(chave)) return; vistos.add(chave); out.push({ chave, nome: n, atleta_id: id, posicao: i + 1 }); }); return out; };
   const finValorRodada = (lid) => { const r = fin.rodadas[lid], l = db.ligas[lid]; if (r && r.inscricao_centavos != null) return r.inscricao_centavos; if (l && l.temporada_id && fin.temporadas[l.temporada_id] != null) return fin.temporadas[l.temporada_id]; return fin.config.inscricao_relampago_centavos; };
+  const pendRodada = (lid) => finInscritos((db.ligas[lid] || {}).dados).filter((i) => !fin.inscricoes[lid + '|' + i.chave]).map((i) => {
+    const a = Object.values(db.acessos).find((x) => i.atleta_id && x.atleta_id === i.atleta_id && x.status === 'aprovado');
+    return { nome: i.nome, user_id: a ? a.user_id : null, com_aviso: !!(a && Object.values(db.push || {}).some((x) => x.user_id === a.user_id)) };
+  });
   function finResumo() {
     const vivos = Object.values(fin.lancamentos).filter((x) => !x.excluido), soma = (l) => l.reduce((s, x) => s + x.valor_centavos, 0);
     const pagos = vivos.filter((x) => x.pago !== false), pend = vivos.filter((x) => x.pago === false);
@@ -187,11 +191,11 @@ export const MOCK = () => {
         fin_lancamentos: Object.values(fin.lancamentos), regulamentos: Object.entries(db.regulamentos || {}).map(([k, v]) => ({ temporada_id: k, ...v })) };
     },
     push_registrar(p) {
-      exigeAdmin(); if (!/^https:\/\//.test(p.p_endpoint || '') || !p.p_p256dh || !p.p_auth) throw { message: 'inscricao_invalida' };
+      if (!atual || !(ehAdmin() || ['pendente', 'aprovado'].includes((db.acessos[atual.id] || {}).status))) throw { message: 'acesso_negado' }; if (!/^https:\/\//.test(p.p_endpoint || '') || !p.p_p256dh || !p.p_auth) throw { message: 'inscricao_invalida' };
       (db.push = db.push || {})[p.p_endpoint] = { user_id: atual.id, p256dh: p.p_p256dh, auth: p.p_auth, aparelho: p.p_aparelho }; return { ok: true };
     },
-    push_remover(p) { exigeAdmin(); if (db.push) delete db.push[p.p_endpoint]; return { ok: true }; },
-    push_testar() { exigeAdmin(); if (!Object.keys(db.push || {}).length) throw { message: 'sem_aparelho' }; (db.pushTestes = db.pushTestes || []).push(agora()); return { ok: true }; },
+    push_remover(p) { if (!atual) throw { message: 'acesso_negado' }; if (db.push) delete db.push[p.p_endpoint]; return { ok: true }; },
+    push_testar() { if (!atual) throw { message: 'acesso_negado' }; if (!Object.values(db.push || {}).some((x) => x.user_id === atual.id)) throw { message: 'sem_aparelho' }; (db.pushTestes = db.pushTestes || []).push(agora()); return { ok: true }; },
     atletas_admins() { if (!ehAdmin()) throw { message: 'acesso_negado' }; return [...new Set(Object.values(contas).filter((c) => c.admin && db.acessos[c.id] && db.acessos[c.id].atleta_id).map((c) => db.acessos[c.id].atleta_id))]; },
     historico_app(p) { exigeAdmin(); return (db.historico || []).filter((x) => !p.p_area || x.area === p.p_area).filter((x) => !p.p_antes || x.em < p.p_antes); },
     historico_financeiro(p) { finPode('financeiro_ver'); return (db.historico || []).filter((x) => x.area === 'financeiro').filter((x) => !p.p_antes || x.em < p.p_antes); },
@@ -208,6 +212,17 @@ export const MOCK = () => {
       delete db.pedidosSenha[p.p_user_id];
       if (p.p_aprovar) { const c = contaPorId(p.p_user_id); c.senha = r.senha; }
       return { ok: true };
+    },
+    push_cobranca_previa(p) {
+      finPode('financeiro_lancar'); if (!fin.rodadas[p.p_liga_id]) throw { message: 'rodada_sem_cobranca' };
+      return { valor_centavos: finValorRodada(p.p_liga_id), ultimo_envio: (db.cobrancas || []).filter((c) => c.liga === p.p_liga_id).map((c) => c.em).pop() || null, pendentes: pendRodada(p.p_liga_id).map(({ nome, user_id, com_aviso }) => ({ nome, tem_conta: !!user_id, com_aviso })) };
+    },
+    push_cobrar_pendentes(p) {
+      finPode('financeiro_lancar'); if (!fin.rodadas[p.p_liga_id]) throw { message: 'rodada_sem_cobranca' };
+      const t = (p.p_texto || '').replace(/[ 	]+/g, ' ').trim(); if (t.length > 300) throw { message: 'texto_longo' };
+      if ((db.cobrancas || []).some((c) => c.liga === p.p_liga_id && Date.now() - Date.parse(c.em) < 600000)) throw { message: 'cobranca_recente' };
+      const dest = [...new Set(pendRodada(p.p_liga_id).filter((x) => x.com_aviso).map((x) => x.user_id))]; if (!dest.length) return { enviados: 0 };
+      (db.cobrancas = db.cobrancas || []).push({ liga: p.p_liga_id, em: agora(), destinos: dest, texto: t || null }); return { enviados: dest.length };
     },
     renomear_acesso(p) {
       exigeAdmin(); const n = (p.p_nome || '').replace(/\s+/g, ' ').trim(); if (!n || n.length > 80) throw { message: 'nome_invalido' };

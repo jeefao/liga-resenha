@@ -54,6 +54,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    19. `supabase/migrations/20261129000007_regulamento_e_exportacao.sql` (regulamento da temporada em texto e/ou PDF, e backup completo para o dono)
    20. `supabase/migrations/20261129000008_permissao_placares.sql` (permissão "Placares no dia da liga": só lança placares, desempates, W.O. e trocas em liga sorteada)
    21. `supabase/migrations/20261129000009_avisos_push.sql` (avisos no celular do dono quando alguém pede acesso ou senha nova; liga a extensão pg_net; o dono edita o nome de uma conta com `renomear_acesso`)
+   22. `supabase/migrations/20261129000010_avisos_atletas.sql` (avisos no celular dos atletas: aprovação do acesso e aviso de inscrição pendente enviado pelo Finanças)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.
@@ -148,3 +149,14 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
 - As chaves VAPID ficam no Vault do Supabase, com os nomes `push_vapid_publica` e `push_vapid_privada`. A chave pública também está no `app.js`. A privada nunca vai para o app nem para o Git.
 - Se o envio falhar, o pedido da pessoa continua valendo. Celulares que o serviço de push dá como inexistentes (404/410) são apagados sozinhos.
 - Em Usuários, o bloco de permissões de administrador começa fechado e o dono pode editar o nome de cada conta (**✏️ Editar nome**).
+
+## Avisos para os atletas e aviso de inscrição pendente (v7.13.0)
+
+- Quem tem conta, mesmo aguardando aprovação, vê **Ativar avisos** na espera e no topo da consulta. **Agora não** esconde o convite naquele aparelho.
+- Ao ser aprovado, o atleta recebe **Acesso aprovado** no celular.
+- No Finanças → Rodadas → rodada, quem tem **Financeiro: lançar** usa **Avisar quem não pagou**. Antes de enviar, a tela mostra quem recebe o aviso e quem precisa ser avisado pelo WhatsApp.
+  - Mensagem pronta: "Sua inscrição na <rodada> (R$ x) ainda está pendente. Se já pagou, desconsidere este aviso."
+  - Ou mensagem escrita na hora, com até 300 letras.
+  - A mesma rodada só pode ser avisada de novo depois de 10 minutos.
+- O aviso de inscrição pendente vai só para quem está pendente, tem conta aprovada ligada ao atleta e tem os avisos ligados.
+- `push_avisos.destinos` diz quem recebe. Sem destinos, o aviso vai para os celulares do dono.

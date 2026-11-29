@@ -43,11 +43,12 @@ describe('avisos no celular do dono', () => {
     expect((await avisos()).map((a) => a.tipo)).toEqual(['acesso', 'senha']);
   });
 
-  it('aprovar ou mudar dados do acesso não gera aviso', async () => {
+  it('aprovar gera aviso só para o atleta; mudar o atleta ligado não gera outro', async () => {
     await sub(`select public.solicitar_acesso('Bia Teste') as r`);
     const a = (await dono(`select public.salvar_atleta(null, null, 'Bia Teste') as r`)).id;
     await dono(`select public.definir_acesso($1, 'aprovado', $2) as r`, [SUB, a]);
-    expect((await avisos()).length).toBe(1);
+    await dono(`select public.definir_acesso($1, 'aprovado', $2) as r`, [SUB, a]);
+    expect((await avisos()).map((x) => x.tipo)).toEqual(['acesso', 'aprovado']);
   });
 
   it('a função de envio recebe avisos, celulares do dono e chaves; e só uma vez', async () => {

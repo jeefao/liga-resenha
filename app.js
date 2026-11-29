@@ -1,4 +1,4 @@
-const APP_VERSION='7.12.1';
+const APP_VERSION='7.13.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -111,6 +111,9 @@ function traduzErro(e){
   if(/categoria_invalida/.test(m))return 'escolha a categoria';
   if(/fin_resumo|fin_lancar|fin_marcar/.test(m)&&/not find|PGRST202|does not exist/.test(m))return 'o Finanças ainda não foi instalado no servidor';
   if(/nome_invalido/.test(m))return 'o nome precisa ter de 1 a 80 letras';
+  if(/muitos_testes/.test(m))return 'muitos testes seguidos; espere alguns minutos';
+  if(/cobranca_recente/.test(m))return 'um aviso desta rodada foi enviado há menos de 10 minutos; espere um pouco';
+  if(/texto_longo/.test(m))return 'a mensagem pode ter no máximo 300 letras';
   if(/sem_aparelho/.test(m))return 'ligue os avisos neste celular antes de testar';
   if(/inscricao_invalida/.test(m))return 'o celular não informou os dados do aviso; tente de novo';
   if(/muitos_aparelhos/.test(m))return 'já há 10 aparelhos com avisos ligados; desligue em algum deles';
@@ -385,6 +388,7 @@ async function verificarAcesso(){
   try{
     const {data,error}=await sb.rpc('meu_acesso');if(error)throw error;
     meuAcesso=data;aMsg='';
+    if(data&&data.logado&&!data.admin)verificarAvisos();
     lsSet('lr6:acesso',data&&data.admin?data:{admin:false});
     if(data&&(data.admin||data.status==='aprovado'))sb.rpc('registrar_visita').then(()=>{},()=>{});
     if(data&&data.admin)return abrirAdministracao();
@@ -477,7 +481,7 @@ function renderAcesso(){
   }
   const st=meuAcesso&&meuAcesso.status,sairB='<div class="panel-actions"><button class="ghost" onclick="sairConsulta()">Sair</button></div>';
   if(!meuAcesso)return topo+`<p class="warn" style="margin-top:6px">${esc(aMsg||'Não foi possível verificar seu acesso.')}</p><div class="panel-actions"><button onclick="verificarAcesso()">Tentar de novo</button><button class="ghost" onclick="sairConsulta()">Sair</button></div></section>`;
-  if(st==='pendente')return topo+`<p style="margin-top:6px">Olá, <b>${esc(meuAcesso.nome)}</b>! Seu pedido de acesso foi enviado.</p><p class="muted" style="margin-top:6px">Aguardando a aprovação do administrador. Depois de aprovado, é só abrir esta página de novo.</p><div class="panel-actions"><button onclick="verificarAcesso()">Já fui aprovado? Verificar</button><button class="ghost" onclick="sairConsulta()">Sair</button></div></section>`;
+  if(st==='pendente')return topo+`<p style="margin-top:6px">Olá, <b>${esc(meuAcesso.nome)}</b>! Seu pedido de acesso foi enviado.</p><p class="muted" style="margin-top:6px">Aguardando a aprovação do administrador. Depois de aprovado, é só abrir esta página de novo.</p>${avisoAtleta()}<div class="panel-actions"><button onclick="verificarAcesso()">Já fui aprovado? Verificar</button><button class="ghost" onclick="sairConsulta()">Sair</button></div></section>`;
   if(st==='bloqueado')return topo+`<p class="warn" style="margin-top:6px">Seu acesso está bloqueado. Fale com o administrador da liga.</p>${sairB}</section>`;
   return topo+`<p class="muted" style="margin-top:6px">${st==='recusado'?'Seu pedido anterior não foi aprovado. Confira o nome e peça de novo, ou fale com o administrador.':'Falta só pedir o acesso: informe seu nome.'}</p>
    <form onsubmit="pedirAcesso(event)" class="form-grid" style="margin-top:12px"><label>Seu nome (como é conhecido na liga)<input id="nome" maxlength="80" required value="${esc((meuAcesso&&meuAcesso.nome)||'')}"></label>
@@ -518,7 +522,7 @@ async function registroSW(){
   return r;
 }
 function nomeAparelho(){const u=navigator.userAgent;return (/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Aparelho')+' • '+new Date().toLocaleDateString('pt-BR')}
-function mudarAviso(estado,msg=''){AVISO={estado,msg};if(view==='usuarios')render()}
+function mudarAviso(estado,msg=''){AVISO={estado,msg};if(['usuarios','publica','acesso'].includes(view))render()}
 async function verificarAvisos(){
   if(!pushSuportado())return mudarAviso(ehIOS()&&!appInstalado()?'instalar':'sem_suporte');
   if(Notification.permission==='denied')return mudarAviso('bloqueado');
@@ -566,6 +570,19 @@ function renderAvisos(){
   else corpo=`<p class="muted">${e==='ligado'?'Ligados: este celular avisa quando alguém pede acesso ao app ou pede uma senha nova.':'Receba um aviso neste celular quando alguém pedir acesso ao app ou pedir uma senha nova.'}</p>
    <div class="panel-actions">${e==='ligado'?'<button class="secondary" onclick="testarAvisos()">Enviar aviso de teste</button><button class="ghost" onclick="desligarAvisos()">Desligar avisos</button>':`<button onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>🔔 Receber avisos neste celular</button>`}</div>`;
   return `<section class="avisos-push"><h2>Avisos neste celular</h2>${corpo}${msg}</section>`;
+}
+// atleta: convite para ligar os avisos (aprovação, inscrição pendente), no topo da consulta e na espera da aprovação
+function dispensarAvisos(){lsSet('lr6:avisos-dispensado',true);mudarAviso(AVISO.estado)}
+function avisoAtleta(){
+  if(!meuAcesso||meuAcesso.admin)return '';
+  const e=AVISO.estado,msg=AVISO.msg?`<p class="muted" style="margin-top:6px" role="status">${esc(AVISO.msg)}</p>`:'';
+  if(e==='ligado')return msg?`<div class="aviso-atleta">${msg}</div>`:'';
+  if(lsGet('lr6:avisos-dispensado')&&!msg)return '';
+  const fechar='<button class="ghost pub" onclick="dispensarAvisos()">Agora não</button>';
+  if(e==='instalar')return `<div class="aviso-atleta"><p>🔔 Para receber os avisos da liga no iPhone, instale o app: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b> e abra pelo ícone.</p><div class="panel-actions">${fechar}</div></div>`;
+  if(e==='desligado'||e==='trabalhando')return `<div class="aviso-atleta"><p>🔔 Receba os avisos da liga neste celular: aprovação do acesso e inscrição pendente.</p><div class="panel-actions"><button class="pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>Ativar avisos</button>${fechar}</div>${msg}</div>`;
+  if(e==='bloqueado'&&msg)return `<div class="aviso-atleta"><p class="muted">As notificações estão bloqueadas neste celular. Para receber os avisos, libere nas configurações do celular.</p></div>`;
+  return '';
 }
 // tocar no aviso abre a tela Usuários
 function abrirPeloAviso(){if(ehDono())abrirUsuarios()}
@@ -1293,7 +1310,7 @@ function irSecaoPublica(sec){
 }
 function cabecalhoPublico(sub=''){
   return `<section class="header-card"><div class="row" style="justify-content:space-between;align-items:center"><div style="min-width:0"><p class="muted">Liga Resenha • consulta</p><p style="margin-top:2px">Bem-vindo, <b>${esc((meuAcesso&&meuAcesso.nome)||(meuAcesso&&meuAcesso.admin?'administrador':'atleta'))}</b></p>${meuAcesso&&meuAcesso.admin?'<button class="ghost pub" style="padding:6px 10px;margin-top:6px" onclick="abrirAdministracao()">← Administração</button>':''}</div><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost pub" style="padding:6px 10px" onclick="abrirConsulta()" title="Atualizar">↻</button><button class="ghost pub" style="padding:6px 10px" onclick="sairConsulta()">Sair</button></div></div>${botaoInstalar('margin-top:8px')}
-   <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${P_SECOES.map(([k,t])=>`<button class="${k===pSec?'':'secondary'} pub" onclick="irSecaoPublica('${k}')">${t}</button>`).join('')}</div>${linhaProxima()}${sub}</section>`;
+   <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${P_SECOES.map(([k,t])=>`<button class="${k===pSec?'':'secondary'} pub" onclick="irSecaoPublica('${k}')">${t}</button>`).join('')}</div>${linhaProxima()}${avisoAtleta()}${sub}</section>`;
 }
 function subCabecalho(volta,titulo,linha){
   return `<div style="margin-top:14px;border-top:1px solid #334155;padding-top:12px">${volta?`<button class="ghost pub" onclick="voltarConsulta()">← ${volta}</button>`:''}<h2 style="margin:10px 0 2px">${titulo}</h2>${linha?`<p class="muted">${linha}</p>`:''}</div>`;
@@ -2977,9 +2994,49 @@ function finRodadaDetalhe(){
     ${L?`<details style="margin-top:10px"><summary class="muted">Mudar o valor da inscrição desta rodada</summary><div class="row" style="margin-top:8px;align-items:end"><label style="flex:1">Valor (R$) <input id="fin-valor-rodada" inputmode="decimal" placeholder="vazio = valor padrão" value="${reaisCampo(r.valor_proprio)}"></label><button class="secondary" onclick="finValorRodada('${r.liga_id}')">Salvar valor</button></div></details>`:''}</section>
    <section><h3>Inscritos (${r.inscritos.length})</h3>${r.inscritos.length?`<div class="fin-lista">${r.inscritos.map((i,k)=>`<div class="fin-linha"><div class="fin-linha-txt"><b>${esc(i.nome)}</b>${i.status==='pago'?`<div class="muted">pagou ${reais(i.valor_centavos)}${i.pago_em?' em '+fmtData(i.pago_em):''}${L?` • <a href="#" onclick="finValorPago('${r.liga_id}',${k});return false">mudar valor</a>`:''}</div>`:''}</div>
       <div class="seg">${seg(i,k,'pago','Pago')}${seg(i,k,'pendente','Pendente')}${seg(i,k,'isento','Isento')}</div></div>`).join('')}</div>`:'<p class="muted" style="margin-top:8px">A liga ainda não tem atletas inscritos.</p>'}</section>
+   ${L&&r.inscritos.some(i=>i.status==='pendente')?finCobrancaHtml(r):''}
    <section><h3>Despesas e entradas da rodada</h3>${finListaLanc(lanc)}${finBotoesLanc(r.liga_id)}</section>
    <section><h3>Premiação da rodada</h3>${finListaPremios(prem)}${L?`<div class="panel-actions"><button class="secondary" onclick="finAbrirPremio(null,'${r.liga_id}',null)">+ Prêmio</button></div>`:''}</section>
    ${L&&!r.recebido&&!r.inscritos.some(i=>i.status!=='pendente')?`<p class="muted" style="text-align:center"><a href="#" onclick="finParar('${r.liga_id}');return false">Parar de cobrar inscrição desta rodada</a></p>`:''}`;
+}
+// aviso no celular para quem ainda não pagou a rodada (mensagem pronta ou digitada)
+let COB={liga:null};
+const cobPronta=r=>`Sua inscrição na ${COB.nome||r.nome} (${reais(COB.previa?COB.previa.valor_centavos:r.valor_centavos)}) ainda está pendente. Se já pagou, desconsidere este aviso.`;
+function finCobrancaHtml(r){
+  const pend=r.inscritos.filter(i=>i.status==='pendente').length;
+  if(COB.liga!==r.liga_id)return `<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">${pend} inscrito(s) pendente(s). Mande um aviso no celular de quem tem o app com os avisos ligados.</p><div class="panel-actions"><button class="secondary" onclick="finAbrirCobranca('${r.liga_id}')">🔔 Avisar pendentes</button></div></section>`;
+  if(COB.carregando)return '<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">Carregando…</p></section>';
+  if(COB.erro)return `<section class="cobranca"><h3>Avisar quem não pagou</h3><p class="muted">${esc(COB.erro)}</p><div class="panel-actions"><button class="ghost" onclick="COB={liga:null};render()">Fechar</button></div></section>`;
+  const p=COB.previa.pendentes,com=p.filter(x=>x.com_aviso),sem=p.filter(x=>!x.com_aviso);
+  const ult=COB.previa.ultimo_envio?`<p class="muted" style="margin-top:6px">Último aviso desta rodada: ${fmtDataHora(COB.previa.ultimo_envio)}.</p>`:'';
+  return `<section class="cobranca"><h3>Avisar quem não pagou</h3>
+    <p style="margin-top:6px"><b>${com.length}</b> de ${p.length} pendente(s) recebem o aviso no celular${com.length?': '+com.map(x=>esc(x.nome)).join(', '):''}.</p>
+    ${sem.length?`<p class="muted" style="margin-top:4px">Sem avisos ligados (mande pelo WhatsApp): ${sem.map(x=>esc(x.nome)+(x.tem_conta?'':' (sem conta no app)')).join(', ')}.</p>`:''}${ult}
+    <div class="seg" style="margin-top:10px"><button class="${COB.modo==='pronta'?'on':''}" onclick="COB.modo='pronta';render()">Mensagem pronta</button><button class="${COB.modo==='propria'?'on':''}" onclick="COB.modo='propria';render()">Escrever mensagem</button></div>
+    ${COB.modo==='pronta'?`<p class="cob-previa"><b>Inscrição pendente</b><br>${esc(cobPronta(r))}</p>`:`<label style="margin-top:10px">Mensagem (até 300 letras)<textarea id="cob-texto" rows="3" maxlength="300" oninput="COB.texto=this.value;$('cob-conta').textContent=this.value.length+'/300'">${esc(COB.texto||'')}</textarea></label><p class="muted" id="cob-conta" style="text-align:right">${(COB.texto||'').length}/300</p>`}
+    ${COB.msg?`<p class="muted" role="status" style="margin-top:6px">${esc(COB.msg)}</p>`:''}
+    <div class="panel-actions"><button onclick="finEnviarCobranca('${r.liga_id}')"${!com.length||COB.enviando?' disabled':''}>Enviar aviso${com.length?' para '+com.length:''}</button><button class="ghost" onclick="COB={liga:null};render()">Fechar</button></div></section>`;
+}
+async function finAbrirCobranca(liga){
+  const r=fin.rodadas.find(x=>x.liga_id===liga);
+  COB={liga,nome:r&&r.nome,carregando:true,modo:'pronta',texto:''};render();
+  try{const {data,error}=await sb.rpc('push_cobranca_previa',{p_liga_id:liga});if(error)throw error;COB.previa=data}
+  catch(e){COB.erro='Não foi possível ver os pendentes: '+traduzErro(e)}
+  COB.carregando=false;if(view==='financas')render();
+}
+async function finEnviarCobranca(liga){
+  if(COB.enviando)return;
+  const texto=COB.modo==='propria'?(COB.texto||'').replace(/[ \t]+/g,' ').trim():null;
+  if(COB.modo==='propria'&&!texto)return alert('Escreva a mensagem antes de enviar.');
+  const n=COB.previa.pendentes.filter(x=>x.com_aviso).length;
+  if(!confirm(`Enviar o aviso para ${n} atleta(s) que ainda não pagaram?`))return;
+  COB.enviando=true;COB.msg='Enviando…';render();
+  try{
+    const {data,error}=await sb.rpc('push_cobrar_pendentes',{p_liga_id:liga,p_texto:texto});if(error)throw error;
+    COB.msg=data.enviados?`Aviso enviado para ${data.enviados} atleta(s).`:'Ninguém com avisos ligados está pendente agora; nada foi enviado.';
+    COB.previa.ultimo_envio=data.enviados?new Date().toISOString():COB.previa.ultimo_envio;
+  }catch(e){COB.msg='Aviso não enviado: '+traduzErro(e)}
+  COB.enviando=false;if(view==='financas')render();
 }
 function finListaPremios(ps){
   if(!ps.length)return '<p class="muted" style="margin-top:8px">Nenhum prêmio previsto.</p>';
