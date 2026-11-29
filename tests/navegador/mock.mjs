@@ -302,6 +302,26 @@ export const MOCK = () => {
       fin.premios[p.p_id] = { id: p.p_id, liga_id: p.p_liga_id, temporada_id: p.p_temporada_id, colocacao: p.p_colocacao, descricao: p.p_descricao, valor_centavos: p.p_valor_centavos, lancamento_id: null }; return { ok: true, id: p.p_id };
     },
     fin_excluir_premio(p) { finPode('financeiro_lancar'); const q = fin.premios[p.p_id]; if (!q) throw { message: 'premio_nao_encontrado' }; if (q.lancamento_id) throw { message: 'premio_pago' }; delete fin.premios[p.p_id]; return { ok: true }; },
+    fin_premiacao(p) {
+      finPode('financeiro_ver');
+      return Object.values(fin.premios).filter((q) => (p.p_liga_id && q.liga_id === p.p_liga_id) || (p.p_temporada_id && q.temporada_id === p.p_temporada_id))
+        .sort((a, b) => a.colocacao - b.colocacao).map((q) => ({ id: q.id, colocacao: q.colocacao, descricao: q.descricao, valor_centavos: q.valor_centavos, previsto_para: q.previsto_para || null, pago: !!q.lancamento_id, pago_em: q.lancamento_id ? fin.lancamentos[q.lancamento_id].data : null }));
+    },
+    fin_definir_premiacao(p) {
+      finPode('financeiro_lancar');
+      if (!p.p_liga_id === !p.p_temporada_id) throw { message: 'premio_sem_destino' };
+      if (!p.p_previsto_para) throw { message: 'data_prevista_obrigatoria' };
+      let n = 0;
+      for (const it of p.p_itens) {
+        if (!(it.colocacao >= 1 && it.colocacao <= 64)) throw { message: 'colocacao_invalida' }; finVal(it.valor_centavos);
+        const q = Object.values(fin.premios).find((x) => x.colocacao === it.colocacao && (p.p_liga_id ? x.liga_id === p.p_liga_id : x.temporada_id === p.p_temporada_id));
+        if (q && q.lancamento_id) continue;
+        if (!it.valor_centavos) { if (q) delete fin.premios[q.id]; continue; }
+        const id = q ? q.id : uuid();
+        fin.premios[id] = { id, liga_id: p.p_liga_id, temporada_id: p.p_temporada_id, colocacao: it.colocacao, descricao: it.descricao, valor_centavos: it.valor_centavos, previsto_para: p.p_previsto_para, lancamento_id: null }; n++;
+      }
+      return { ok: true, gravados: n };
+    },
     fin_pagar_premio(p) {
       finPode('financeiro_lancar'); const q = fin.premios[p.p_id]; if (!q) throw { message: 'premio_nao_encontrado' }; if (q.lancamento_id) throw { message: 'premio_pago' };
       const id = uuid(); fin.lancamentos[id] = { id, tipo: 'saida', categoria: 'Prêmios', descricao: 'Premiação ' + q.colocacao + 'º lugar', valor_centavos: q.valor_centavos, data: p.p_data || hojeIso(), liga_id: q.liga_id, temporada_id: q.temporada_id, premio_id: q.id, ordem: ++finOrdem };

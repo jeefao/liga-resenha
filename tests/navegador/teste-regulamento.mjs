@@ -42,14 +42,15 @@ try {
   await ev(() => Promise.all([carregarLista(), carregarTemporadas()])); await espera(400);
   await ev(() => abrirLiga('e3')); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(200);
   let t = await main();
-  check('Painel: mostra "Como funciona esta rodada" aberto antes do sorteio', t.includes('Como funciona esta rodada') && await ev(() => document.querySelector('.resumo-rodada details').open));
+  check('Painel: blocos com seta começam fechados', t.includes('Como funciona esta rodada') && await ev(() => [...document.querySelectorAll('#main details')].length >= 3 && [...document.querySelectorAll('#main details')].every((d) => !d.open)));
+  await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200); t = await main();
   check('Painel: 20 atletas, 5 grupos, regra dos classificados', t.includes('20 atletas em 5 grupos de 4') && t.includes('3 melhores de cada grupo + melhor quarto'), t.slice(0, 800));
   check('Painel: etapa 3 é especial e tem confronto direto e pontos', t.includes('Etapa especial') && t.includes('confronto direto') && t.includes('Pontos para o ranking:') && t.includes('12 / 10 / 7 / 5'), t.slice(0, 1500));
   await page.screenshot({ path: SAIDA + '/resumo-rodada-adm.png', fullPage: true });
-  await ev(() => abrirLiga('e5')); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(200);
+  await ev(() => abrirLiga('e5')); await espera(500); await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200);
   t = await main();
   check('Painel: etapa 5 vale o dobro e não é especial', t.includes('esta etapa vale o dobro') && !t.includes('Etapa especial'));
-  await ev(() => abrirLiga('r1')); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(200);
+  await ev(() => abrirLiga('r1')); await espera(500); await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200);
   t = await main();
   check('Painel: relâmpago sem pontos e sem confronto direto', t.includes('Rodada relâmpago') && !t.includes('Pontos para o ranking') && !t.includes('confronto direto') && t.includes('Todos os atletas avançam'.toLowerCase()), t.slice(0, 1200));
 
@@ -83,7 +84,7 @@ try {
   t = await main();
   check('consulta: regulamento em texto, botão do PDF e sem editor', t.includes('Inscrição') && t.includes('Abrir o regulamento em PDF') && await ev(() => !document.getElementById('regTexto') && !document.querySelector('#main textarea')), t.slice(0, 600));
   await page.screenshot({ path: SAIDA + '/regulamento-consulta.png', fullPage: true });
-  await ev(() => abrirEtapaPublica('e3')); await espera(400);
+  await ev(() => { DOBRAS.add('resumo'); abrirEtapaPublica('e3'); }); await espera(400);
   t = await main();
   check('consulta: etapa mostra "Como funciona esta rodada" com a etapa especial', t.includes('Como funciona esta rodada') && t.includes('Etapa especial') && t.includes('Atletas confirmados'), t.slice(0, 800));
   await page.screenshot({ path: SAIDA + '/resumo-rodada-consulta.png', fullPage: true });

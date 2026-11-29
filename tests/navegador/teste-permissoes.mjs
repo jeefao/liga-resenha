@@ -34,7 +34,7 @@ try {
 
   // 1. o dono marca o membro como administrador só de ligas
   await page.goto(URL0); await espera(300); await prepara();
-  await ev(() => abrirUsuarios()); await espera(300);
+  await ev(() => abrirUsuarios()); await espera(300); await ev(() => { EDIT_ABERTOS.add('u-m@teste'); render(); });
   check('dono vê "Tornar administrador" para quem está aprovado', (await txt()).includes('Tornar administrador'));
   await ev(() => { document.getElementById('adm-u-m@teste').checked = true; document.querySelector('#perms-u-m\\@teste [data-perm="ligas"]').checked = true; });
   await ev(() => salvarAdmin('u-m@teste')); await espera(300);

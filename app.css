@@ -243,6 +243,13 @@ button.mini{padding:4px 9px;font-size:12px}
 .aviso-atleta{margin-top:10px;padding:10px 12px;border:1px solid #334155;border-radius:12px;background:rgba(250,204,21,.06)}
 .aviso-atleta .panel-actions{margin-top:8px}
 .aviso-mini{margin-top:10px}
+.dobra-tit{display:inline;margin:0}
+.prem-lista{display:grid;gap:8px;margin-top:10px}
+.prem-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-weight:400}
+.prem-linha input{width:130px}
+.prem-data{margin-top:10px}
+select.pg-sel{width:auto;min-height:0;padding:2px 6px;font-size:12px;font-weight:700;border-radius:999px;cursor:pointer}
+select.pg-sel option{background:#0f172a;color:#e5e7eb}
 .aviso-mini button{padding:6px 12px;font-size:.9rem}
 .cob-previa{margin-top:10px;padding:10px 12px;border-left:3px solid #facc15;background:rgba(148,163,184,.08);border-radius:8px}
 .notif-lista{margin-top:8px;max-height:320px;overflow:auto;border:1px solid #334155;border-radius:10px;padding:4px 10px}

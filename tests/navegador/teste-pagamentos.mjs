@@ -35,7 +35,7 @@ try {
     __db.fin.inscricoes['lp|atl-bia'] = { liga_id: 'lp', chave: 'atl-bia', nome: 'Bia Teste', atleta_id: 'atl-bia', status: 'pago', valor_centavos: 5000 };
     __db.fin.inscricoes['lp|nome:ana nome'] = { liga_id: 'lp', chave: 'nome:ana nome', nome: 'ana Nome', atleta_id: null, status: 'isento', valor_centavos: 0 };
   });
-  const linhas = (sel) => ev((s) => [...document.querySelectorAll(s)].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), sel);
+  const linhas = (sel) => ev((s) => [...document.querySelectorAll(s)].map((x) => { const c = x.cloneNode(true); c.querySelectorAll('select').forEach((s) => s.replaceWith(s.options[s.selectedIndex].text)); return c.textContent.replace(/\s+/g, ' ').trim(); }), sel);
 
   // administração: painel da liga
   await page.goto(URL0); await espera(200); await prepara();
@@ -56,19 +56,24 @@ try {
     const ts = [{ id: 't1', nome: 'A', inicio: '2020-01-01', dados: { datas: { 1: '2020-02-01' } } }, { id: 't2', nome: 'B', inicio: '2020-01-01', dados: { datas: { 1: '2020-02-01', 2: '2099-03-01' } } }];
     return porProximidade(ts, (t) => dataTemporada(t, [])).map((t) => t.id).join() === 't2,t1';
   }));
-  await ev(() => abrirLiga('lp')); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(300);
+  await ev(() => abrirLiga('lp')); await espera(500); await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(300);
   let t0, l = await linhas('.inscritos > div');
   if (!l.length) throw new Error('sem lista: ' + (await ev(() => view + '/' + tab + ' ' + document.body.innerText.slice(0, 300))));
   check('ADM: inscritos em ordem alfabética, vagos no fim', l[0].startsWith('01 • ana Nome') && l[1].startsWith('02 • Bia Teste') && l[2].startsWith('03 • Zeca Teste') && l[3] === '04 • (vago)' && l.length === 16, l.slice(0, 4).join(' / '));
   check('ADM: tag Pago no pago e Isento no isento; pendente com Falta pagamento', l[1].endsWith('Pago') && l[0].endsWith('Isento') && l[2] === '03 • Zeca Teste Falta pagamento', l.slice(0, 3).join(' / '));
   await page.screenshot({ path: SAIDA + '/inscritos-adm.png', fullPage: true });
+  await ev(() => { const s = [...document.querySelectorAll('.inscritos select')].find((x) => x.closest('div').textContent.includes('Zeca Teste')); s.value = 'pago'; s.dispatchEvent(new Event('change')); }); await espera(500);
+  l = await linhas('.inscritos > div');
+  check('ADM: marca Pago na lista e grava no Finanças', l[2] === '03 • Zeca Teste Pago' && (await ev(() => Object.values(__db.fin.inscricoes).some((i) => i.liga_id === 'lp' && i.nome === 'Zeca Teste' && i.status === 'pago'))) && (await ev(() => document.body.innerText)).includes('Zeca Teste: pago (salvo no Finanças).'), l[2] + ' ' + (await ev(() => JSON.stringify(__db.fin.inscricoes))));
+  await ev(() => { const s = [...document.querySelectorAll('.inscritos select')].find((x) => x.closest('div').textContent.includes('Zeca Teste')); s.value = 'pendente'; s.dispatchEvent(new Event('change')); }); await espera(500);
+  check('ADM: volta para Falta pagamento', (await linhas('.inscritos > div'))[2] === '03 • Zeca Teste Falta pagamento');
   await ev(() => { tab = 'Classificação'; render(); }); await espera(200);
   t0 = await ev(() => document.getElementById('main').innerText);
   check('ADM: sem sorteio, Classificação só avisa (sem grupos)', !/Grupo [A-D]/.test(t0) && t0.includes('Realize o sorteio'), t0.slice(0, 300));
-  await ev(() => { tab = 'Painel'; render(); }); await espera(200);
+  await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200);
   check('ADM: a ordem dos dados da liga não mudou', await ev(() => S.names[0] === 'Zeca Teste' && S.names[1] === 'Bia Teste'));
   // sem cobrança: sem tags
-  await ev(() => { delete __db.fin.rodadas.lp; abrirLiga('lp'); }); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(300);
+  await ev(() => { delete __db.fin.rodadas.lp; abrirLiga('lp'); }); await espera(500); await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(300);
   l = await linhas('.inscritos > div');
   check('ADM: rodada sem cobrança fica sem tags', !l.some((x) => /Pago|Isento/.test(x)), l.slice(0, 3).join(' / '));
 

@@ -56,6 +56,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    21. `supabase/migrations/20261129000009_avisos_push.sql` (avisos no celular do dono quando alguém pede acesso ou senha nova; liga a extensão pg_net; o dono edita o nome de uma conta com `renomear_acesso`)
    22. `supabase/migrations/20261129000010_avisos_atletas.sql` (avisos no celular dos atletas: aprovação do acesso e aviso de inscrição pendente enviado pelo Finanças)
    23. `supabase/migrations/20261129000011_notificacoes_manuais.sql` (Notificações: o dono escreve a mensagem e escolhe quem recebe)
+   24. `supabase/migrations/20261129000012_premiacao.sql` (Premiação da rodada relâmpago e da temporada com data prevista; fica "a pagar" no Finanças)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.

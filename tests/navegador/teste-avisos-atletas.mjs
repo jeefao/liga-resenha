@@ -79,8 +79,8 @@ try {
   await entrar('admin@teste', 'aprovado');
   await ev(() => { __db.push = { 'https://push.exemplo/bia': { user_id: 'u-bia@teste', p256dh: 'x', auth: 'y' } }; __db.fin.inscricoes['lc|ac'] = { liga_id: 'lc', chave: 'ac', nome: 'Caio Sem Conta', atleta_id: 'ac', status: 'isento', valor_centavos: 0 }; });
   await ev(() => abrirLiga('lc')); await espera(600);
-  await ev(() => { tab = 'Painel'; render(); }); await espera(300);
-  const insc = () => ev(() => document.querySelector('.list-card.inscritos').innerText);
+  await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(300);
+  const insc = () => ev(() => [...document.querySelectorAll('.list-card.inscritos > div')].map((x) => { const c = x.cloneNode(true); c.querySelectorAll('select').forEach((s) => s.replaceWith(s.options[s.selectedIndex].text)); return c.textContent; }).join(' | '));
   t = await insc();
   check('Painel: tag "Falta pagamento" em quem não pagou e "Isento"', /Bia Teste\s*Falta pagamento/.test(t) && /Caio Sem Conta\s*Isento/.test(t) && /Dudu Avulso\s*Falta pagamento/.test(t), t);
   check('Painel: botão de aviso ao lado de "Atletas inscritos"', await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]')));
@@ -109,7 +109,7 @@ try {
   await entrar('fv@teste', 'aprovado');
   await ev(() => { Object.assign(__db.contas['fv@teste'], { admin: true, permissoes: ['ligas', 'financeiro_ver', 'financeiro_lancar'] }); return verificarAcesso(); }); await espera(600);
   await ev(() => abrirLiga('lc')); await espera(600);
-  await ev(() => { tab = 'Painel'; render(); }); await espera(300);
+  await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(300);
   t = await insc();
   check('não dono vê as tags, mas não o botão de aviso', t.includes('Falta pagamento') && !(await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]'))), t);
   // administrador que também é atleta: convite para ativar no painel; o celular passa a avisar a conta logada
