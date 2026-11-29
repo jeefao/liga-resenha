@@ -69,7 +69,11 @@ try {
   t = await main(); check('consulta: convite para ativar avisos no topo', (await ev(() => view)) === 'publica' && t.includes('Ativar avisos'), (await ev(() => view + ' ' + JSON.stringify(AVISO) + document.body.innerText.slice(0, 300))));
   await page.screenshot({ path: SAIDA + '/avisos-consulta.png' });
   await clica('Agora não'); await espera(200);
-  check('"Agora não" esconde e lembra', !(await main()).includes('Ativar avisos') && (await ev(() => localStorage.getItem('lr6:avisos-dispensado'))) === 'true');
+  check('"Agora não" troca o convite por um botão pequeno e lembra', !(await main()).includes('Receba os avisos') && (await ev(() => !!document.querySelector('.aviso-mini button'))) && (await ev(() => localStorage.getItem('lr6:avisos-dispensado'))) === 'true');
+  await page.goto(URL0); await espera(150); await ev(PREPARA, 'aprovado'); await ev(() => verificarAcesso()); await espera(1200);
+  check('depois de reabrir, o botão pequeno continua', (await ev(() => [...document.querySelectorAll('.aviso-mini button')].some((b) => b.innerText.includes('Ativar avisos')))) && !(await main()).includes('Receba os avisos'));
+  await ev(() => document.querySelector('.aviso-mini button').click()); await espera(500);
+  check('botão pequeno liga os avisos', (await main()).includes('Avisos ligados') && (await ev(() => Object.values(__db.push || {}).some((x) => x.user_id === 'u-bia@teste'))));
 
   // ---- 3. Painel da liga: tags de pagamento e aviso para quem não pagou (só o dono)
   await entrar('admin@teste', 'aprovado');

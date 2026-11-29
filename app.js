@@ -1,4 +1,4 @@
-const APP_VERSION='7.14.2';
+const APP_VERSION='7.14.3';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -581,12 +581,14 @@ function renderAvisos(){
   return `<section class="avisos-push"><h2>Avisos neste celular</h2>${corpo}${msg}</section>`;
 }
 // atleta: convite para ligar os avisos (aprovação, inscrição pendente), no topo da consulta e na espera da aprovação
+function reverAvisos(){lsSet('lr6:avisos-dispensado',false);mudarAviso(AVISO.estado)}
 function dispensarAvisos(){lsSet('lr6:avisos-dispensado',true);mudarAviso(AVISO.estado)}
 function avisoAtleta(){
   if(!meuAcesso||!meuAcesso.logado||ehDono())return '';
   const e=AVISO.estado,msg=AVISO.msg?`<p class="muted" style="margin-top:6px" role="status">${esc(AVISO.msg)}</p>`:'';
   if(e==='ligado')return msg?`<div class="aviso-atleta">${msg}</div>`:'';
-  if(lsGet('lr6:avisos-dispensado')&&!msg)return '';
+  // dispensou: some o convite, fica só um botão pequeno para ativar depois
+  if(lsGet('lr6:avisos-dispensado')&&!msg)return e==='desligado'||e==='trabalhando'?`<div class="aviso-mini"><button class="ghost pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>🔔 Ativar avisos</button></div>`:e==='instalar'?'<div class="aviso-mini"><button class="ghost pub" onclick="reverAvisos()">🔔 Avisos no iPhone</button></div>':'';
   const fechar='<button class="ghost pub" onclick="dispensarAvisos()">Agora não</button>';
   if(e==='instalar')return `<div class="aviso-atleta"><p>🔔 Para receber os avisos da liga no iPhone, instale o app: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b> e abra pelo ícone.</p><div class="panel-actions">${fechar}</div></div>`;
   if(e==='desligado'||e==='trabalhando')return `<div class="aviso-atleta"><p>🔔 Receba os avisos da liga neste celular: aprovação do acesso e inscrição pendente.</p><div class="panel-actions"><button class="pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>Ativar avisos</button>${fechar}</div>${msg}</div>`;
