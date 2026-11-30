@@ -159,6 +159,12 @@ export const MOCK = () => {
       const inscrito = !!(at && l && ((l.dados && l.dados.ids) || []).includes(at)), cobranca = !!(l && fin.rodadas[l.id]);
       return { atleta_id: at, inscrito, cobranca, pagamento: inscrito && cobranca ? ((fin.inscricoes[l.id + '|' + at] || {}).status || 'pendente') : null };
     },
+    premiacao_publica(p) {
+      if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
+      const l = db.ligas[p.p_liga_id];
+      if (!l || l.temporada_id || (l.excluida_em && !ehAdmin())) return [];
+      return Object.values(fin.premios).filter((x) => x.liga_id === l.id && x.valor_centavos > 0).sort((a, b) => a.colocacao - b.colocacao).map((x) => ({ colocacao: x.colocacao, descricao: x.descricao, valor_centavos: x.valor_centavos }));
+    },
     situacao_pagamentos(p) {
       if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
       const l = db.ligas[p.p_liga_id];

@@ -1,4 +1,4 @@
-const APP_VERSION='7.18.0';
+const APP_VERSION='7.18.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1583,6 +1583,7 @@ function abrirEtapaPublica(id,daRodada=false){
   S=d;L={...l};CONFRONTO_DIRETO=!!(R&&R.confronto_direto);ESPECIAL=ehEspecial(R?L:null,R,S);
   tab=S.drawn?'Jogos':'Grupos';view='publica-etapa';render();window.scrollTo(0,0);
   if(!S.drawn)carregarPagLiga(l.id);
+  if(!l.temporada_id)carregarPremPub(l.id);
 }
 function voltarConsulta(){
   const o=pOrigem,v=view;pOrigem=null;L=null;S=null;
@@ -1590,7 +1591,18 @@ function voltarConsulta(){
   else{pSec=v==='publica-temporada'?'temporadas':o&&o.view==='publica'?o.pSec:'inicio';view='publica';T=null;TE=[]}
   render();window.scrollTo(0,0);
 }
-function renderEtapaPublica(){return resumoRodada()+renderEtapaPublicaConteudo()}
+function renderEtapaPublica(){return resumoRodada()+premiacaoPublica()+renderEtapaPublicaConteudo()}
+// premiação da rodada relâmpago na consulta: só colocação e valor (o pagamento fica no Finanças)
+let PREM_PUB={id:null,lista:[]};
+async function carregarPremPub(id){
+  PREM_PUB={id,lista:[]};
+  try{const {data,error}=await sb.rpc('premiacao_publica',{p_liga_id:id});if(error||PREM_PUB.id!==id)return;
+    PREM_PUB.lista=data||[];if(view==='publica-etapa'&&L&&L.id===id)render()}catch{}
+}
+function premiacaoPublica(){
+  if(!L||L.temporada_id||PREM_PUB.id!==L.id||!PREM_PUB.lista.length)return '';
+  return `<section><h2>🏆 Premiação da rodada</h2><div class="prem-lista">${PREM_PUB.lista.map(p=>`<div class="prem-linha"><b>${esc(p.descricao||PREM_ROD[p.colocacao]||p.colocacao+'º lugar')}</b><span>${reais(p.valor_centavos)}</span></div>`).join('')}</div><p class="muted" style="margin-top:8px">Valor por dupla.</p></section>`;
+}
 function renderEtapaPublicaConteudo(){
   if(!S.drawn){const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']},li=(n,st)=>{const p=PAG[st];return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`};
     return `<section><h2>Atletas confirmados</h2><p class="muted">Grupos ainda não sorteados.</p><ol class="lista-insc" style="margin-top:8px">${inscritosOrdem().map(({n,i})=>li(n,pagDe(i))).join('')}</ol>${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i))).join('')}</ol>`:''}</section>`}

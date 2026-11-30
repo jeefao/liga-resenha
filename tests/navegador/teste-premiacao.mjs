@@ -58,6 +58,13 @@ try {
   check('prêmio pago aparece como pago, sem campo', (await txt()).includes('Pago em 28/12/2026') && await ev(() => !document.getElementById('pr-v-1')));
   await preenche(3, '0'); await clica('Atualizar no Finanças'); await espera(200); await clica('Confirmar lançamento'); await espera(500);
   check('valor zero tira o 3º; o pago continua', JSON.stringify((await premios()).map((x) => [x[1], x[5]])) === JSON.stringify([[1, true], [2, false]]), JSON.stringify(await premios()));
+  // consulta: a premiação lançada aparece para todos, sem data nem pagamento
+  await ev(() => abrirConsulta()); await espera(500); await ev(() => abrirEtapaPublica('lr')); await espera(500);
+  t = await txt();
+  const tp = t.slice(t.indexOf('Premiação da rodada'), t.indexOf('Premiação da rodada') + 200);
+  check('consulta: mostra a premiação da rodada', /Campeões\s*R\$\s200,00/.test(tp) && /Finalistas\s*R\$\s100,00/.test(tp) && !tp.includes('3º lugar') && !/Pago|previsto/.test(tp), tp);
+  await page.screenshot({ path: SAIDA + '/premiacao-consulta.png', fullPage: true });
+  await ev(() => abrirAdministracao()); await espera(500);
   // etapa de temporada: sem bloco
   await ev(() => abrirLiga('le')); await espera(500); await ev(() => { tab = 'Painel'; render(); }); await espera(300);
   check('etapa de temporada não tem premiação da rodada', !(await txt()).includes('Premiação da rodada'));
