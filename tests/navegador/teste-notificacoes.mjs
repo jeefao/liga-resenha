@@ -36,14 +36,14 @@ try {
   check('dono vê o botão Notificações no painel', (await main()).includes('Notificações'));
   await clica('Notificações'); await espera(400);
   let t = await main();
-  check('abre a área com Todos (2) e quem não recebe', (await ev(() => view)) === 'notificacoes' && t.includes('Todos (2)') && t.includes('1 conta(s) ainda não ativaram os avisos'), t.slice(0, 600));
+  check('abre a área com Todos (3) e quem recebe só no app', (await ev(() => view)) === 'notificacoes' && t.includes('Todos (3)') && t.includes('1 conta(s) não ativaram os avisos no celular: recebem só no 🔔 do app'), t.slice(0, 600));
   await page.type('#nt-titulo', 'Etapa sábado'); await page.type('#nt-texto', 'Chegar às 8h, por favor.');
   check('contador de letras', (await ev(() => document.getElementById('nt-conta').textContent)) === '24/300');
-  await clica('Enviar para 2'); await espera(400);
-  check('para todos: envia aos 2 com avisos e confirma', JSON.stringify(await ev(() => __db.manuais)) === JSON.stringify([{ titulo: 'Etapa sábado', texto: 'Chegar às 8h, por favor.', destinos: ['ua', 'ub'] }]) && (await main()).includes('Notificação enviada para 2 atleta(s).'), JSON.stringify(await ev(() => __db.manuais)));
+  await clica('Enviar para 3'); await espera(400);
+  check('para todos: envia às 3 contas (2 também no celular) e confirma', JSON.stringify(await ev(() => __db.manuais.map((m) => ({ ...m, destinos: [...m.destinos].sort() })))) === JSON.stringify([{ titulo: 'Etapa sábado', texto: 'Chegar às 8h, por favor.', destinos: ['ua', 'ub', 'uc'] }]) && (await main()).includes('Notificação enviada para 3 atleta(s) no app (2 também no celular).'), JSON.stringify(await ev(() => __db.manuais)) + (await main()).slice(-300));
   check('depois de enviar, limpa a mensagem', (await ev(() => document.getElementById('nt-texto').value)) === '');
   await clica('Escolher atletas'); await espera(200);
-  check('lista todos; quem não ativou fica travado', (await ev(() => [...document.querySelectorAll('.notif-item')].map((x) => x.innerText.trim()).join(','))) === 'Ana Lima,Bia Souza,Caio Rocha (não ativou os avisos)' && (await ev(() => document.querySelectorAll('.notif-item input:disabled').length)) === 1);
+  check('lista todos; quem não ativou pode ser escolhido (só no app)', (await ev(() => [...document.querySelectorAll('.notif-item')].map((x) => x.innerText.trim()).join(','))) === 'Ana Lima,Bia Souza,Caio Rocha (só no app)' && (await ev(() => document.querySelectorAll('.notif-item input:disabled').length)) === 0);
   await page.type('#nt-busca', 'bia'); await espera(200);
   check('busca filtra a lista', (await ev(() => [...document.querySelectorAll('.notif-item')].map((x) => x.innerText.trim()).join(','))) === 'Bia Souza');
   await ev(() => document.querySelector('.notif-item input').click()); await espera(200);
@@ -54,9 +54,20 @@ try {
   // ninguém ativou: lista mostra todos e explica
   await ev(() => { __db.push = {}; NOTIF.escolhidos.clear(); NOTIF.todos = true; NOTIF.busca = ''; carregarDestinatarios(); }); await espera(300);
   t = await main();
-  check('ninguém ativou: Todos (0) e explica como ativar', t.includes('Todos (0)') && t.includes('Ninguém ativou os avisos ainda (3 conta(s) aprovada(s))'), t.slice(0, 900));
+  check('ninguém ativou: Todos (3), todos recebem só no app', t.includes('Todos (3)') && t.includes('3 conta(s) não ativaram os avisos no celular'), t.slice(0, 900));
   await clica('Escolher atletas'); await espera(200);
   check('ninguém ativou: ainda assim lista as 3 contas', (await ev(() => document.querySelectorAll('.notif-item').length)) === 3);
+  // sino: aviso novo acende a bolinha; abrir marca como lido; limpar esvazia
+  await ev(() => { __db.caixa = [{ id: 901, tipo: 'manual', destinos: [usuario.id], titulo: 'Bem-vindo', texto: 'Teste do sino', criado_em: new Date().toISOString() }]; carregarCaixa(); }); await espera(400);
+  check('sino: bolinha com 1 aviso novo', await ev(() => !document.getElementById('sino').hidden && !document.getElementById('sino-n').hidden && document.getElementById('sino-n').textContent === '1'));
+  await ev(() => document.getElementById('sino').click()); await espera(600);
+  let m = await ev(() => document.getElementById('modal').innerText);
+  check('sino: mostra o aviso destacado e some a bolinha', m.includes('Bem-vindo') && m.includes('Teste do sino') && await ev(() => !!document.querySelector('.sino-item.novo') && document.getElementById('sino-n').hidden), m);
+  await page.screenshot({ path: SAIDA + '/sino.png', fullPage: false });
+  await ev(() => [...document.querySelectorAll('#modal button')].find((b) => b.innerText === 'Limpar avisos').click()); await espera(500);
+  m = await ev(() => document.getElementById('modal').innerText);
+  check('sino: Limpar avisos esvazia a lista', m.includes('Nenhum aviso nos últimos 7 dias') && (await ev(async () => (await sb.rpc('meus_avisos')).data.itens.length)) === 0, m);
+  await ev(() => fecharSino());
   check('sem erros de script', !erros.length, erros.join(' | '));
   await ev(() => { meuAcesso = { ...meuAcesso, dono: false, permissoes: ['ligas'] }; view = 'inicio'; render(); }); await espera(200);
   check('administrador que não é dono não vê Notificações', !(await ev(() => [...document.querySelectorAll('#main button')].some((b) => b.innerText === 'Notificações'))));

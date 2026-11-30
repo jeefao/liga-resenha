@@ -1,7 +1,7 @@
 // Liga Resenha V6 — service worker
 // Troque o número de CACHE a cada publicação.
 // Os dados das ligas (Supabase, outro domínio) NUNCA passam por este cache.
-const CACHE='liga-resenha-v6-pwa-42';
+const CACHE='liga-resenha-v6-pwa-43';
 const ASSETS=['./','./index.html','./app.js','./app.css','./logo.png','./manifest.webmanifest','./vendor/supabase-2.119.0.js','./icon-192.png','./icon-512.png','./icon-maskable.png','./badge-96.png'];
 
 self.addEventListener('install',e=>e.waitUntil(
@@ -41,9 +41,11 @@ self.addEventListener('fetch',e=>{
 // Avisos no celular: pedidos de acesso/senha (dono), aprovação e inscrição pendente (atletas)
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{}}catch{d={body:e.data&&e.data.text()}}
-  e.waitUntil(self.registration.showNotification(d.title||'Liga Resenha',{
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title||'Liga Resenha',{
     body:d.body||'',tag:d.tag,icon:'./icon-192.png',badge:'./badge-96.png',data:{url:d.url||''}
-  }));
+  }),
+  // app aberto: atualiza o sino na hora
+  self.clients.matchAll({type:'window'}).then(cs=>cs.forEach(c=>c.postMessage({aviso:true})))]));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();

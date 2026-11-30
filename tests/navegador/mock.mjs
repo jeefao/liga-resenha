@@ -54,6 +54,8 @@ export const MOCK = () => {
   const finPode = (a) => { if (!ehAdmin()) throw { message: 'acesso_negado' }; if (!(atual.dono || (atual.permissoes || []).includes(a))) throw { message: 'sem_permissao' }; };
   const finVal = (v) => { if (v == null || v < 0 || v > 100000000) throw { message: 'valor_invalido' }; };
   const finInscritos = (d) => { const vistos = new Set(), out = []; ((d && d.names) || []).forEach((n, i) => { n = (n || '').trim(); if (!n) return; const id = (d.ids && d.ids[i]) || null; const chave = id || 'nome:' + n.toLowerCase(); if (vistos.has(chave)) return; vistos.add(chave); out.push({ chave, nome: n, atleta_id: id, posicao: i + 1 }); }); return out; };
+  const temCel = (uid) => Object.values(db.push || {}).some((x) => x.user_id === uid);
+  let caixaId = 0; const caixaNova = (destinos, titulo, texto, tipo = 'manual') => (db.caixa ||= []).push({ id: ++caixaId, tipo, destinos, titulo, texto, criado_em: new Date(Date.now() + caixaId).toISOString() });
   const finSuplentes = (d) => { const vistos = new Set(), out = []; ((d && d.suplentes) || []).forEach((x, i) => { const n = ((x && x.nome) || '').trim(); if (!n) return; const id = x.id || null, chave = id || 'nome:' + n.toLowerCase(); if (vistos.has(chave)) return; vistos.add(chave); out.push({ chave, nome: n, atleta_id: id, posicao: i + 1 }); }); return out; };
   const finValorRodada = (lid) => { const r = fin.rodadas[lid], l = db.ligas[lid]; if (r && r.inscricao_centavos != null) return r.inscricao_centavos; if (l && l.temporada_id && fin.temporadas[l.temporada_id] != null) return fin.temporadas[l.temporada_id]; return fin.config.inscricao_relampago_centavos; };
   const pendRodada = (lid) => finInscritos((db.ligas[lid] || {}).dados).filter((i) => !fin.inscricoes[lid + '|' + i.chave]).map((i) => {
@@ -232,9 +234,18 @@ export const MOCK = () => {
       exigeAdmin(); if (!fin.rodadas[p.p_liga_id]) throw { message: 'rodada_sem_cobranca' };
       const t = (p.p_texto || '').replace(/[ 	]+/g, ' ').trim(); if (t.length > 300) throw { message: 'texto_longo' };
       if ((db.cobrancas || []).some((c) => c.liga === p.p_liga_id && Date.now() - Date.parse(c.em) < 600000)) throw { message: 'cobranca_recente' };
-      const dest = [...new Set(pendRodada(p.p_liga_id).filter((x) => x.com_aviso).map((x) => x.user_id))]; if (!dest.length) return { enviados: 0 };
-      (db.cobrancas = db.cobrancas || []).push({ liga: p.p_liga_id, em: agora(), destinos: dest, texto: t || null }); return { enviados: dest.length };
+      const dest = [...new Set(pendRodada(p.p_liga_id).filter((x) => x.user_id).map((x) => x.user_id))]; if (!dest.length) return { enviados: 0, no_celular: 0 };
+      (db.cobrancas = db.cobrancas || []).push({ liga: p.p_liga_id, em: agora(), destinos: dest, texto: t || null }); caixaNova(dest, 'Inscrição pendente', t || 'Sua inscrição ainda está pendente.');
+      return { enviados: dest.length, no_celular: dest.filter(temCel).length };
     },
+    // caixa de avisos (sino): mesmo formato da migration 20261130000001
+    meus_avisos() {
+      if (!atual) throw { message: 'acesso_negado' }; const l = (db.leitura ||= {})[atual.id] || {}, lido = l.lido || '', limpo = l.limpo || '';
+      const itens = (db.caixa || []).filter((x) => x.destinos.includes(atual.id) && x.criado_em > limpo && Date.now() - Date.parse(x.criado_em) < 7 * 864e5).sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id - a.id).slice(0, 50).map((x) => ({ id: x.id, tipo: x.tipo, titulo: x.titulo, texto: x.texto, criado_em: x.criado_em, novo: x.criado_em > lido }));
+      return { itens, nao_lidos: itens.filter((x) => x.novo).length };
+    },
+    avisos_marcar_lidos() { if (!atual) throw { message: 'acesso_negado' }; ((db.leitura ||= {})[atual.id] ||= {}).lido = agora(); return { ok: true }; },
+    avisos_limpar() { if (!atual) throw { message: 'acesso_negado' }; const l = ((db.leitura ||= {})[atual.id] ||= {}); l.lido = l.limpo = agora(); return { ok: true }; },
     push_destinatarios() {
       exigeAdmin();
       return Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id).map((a) => ({ user_id: a.user_id, nome: (db.atletas[a.atleta_id] || {}).nome || a.nome_informado, com_aviso: Object.values(db.push || {}).some((x) => x.user_id === a.user_id) }))
@@ -242,9 +253,11 @@ export const MOCK = () => {
     },
     push_enviar_manual(p) {
       exigeAdmin(); const t = (p.p_texto || '').replace(/[ 	]+/g, ' ').trim(); if (!t) throw { message: 'texto_vazio' }; if (t.length > 300) throw { message: 'texto_longo' };
-      const dest = Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id && (!(p.p_destinos || []).length || p.p_destinos.includes(a.user_id)) && Object.values(db.push || {}).some((x) => x.user_id === a.user_id)).map((a) => a.user_id);
-      if (!dest.length) return { enviados: 0 };
-      (db.manuais = db.manuais || []).push({ titulo: (p.p_titulo || '').trim() || 'Liga Resenha', texto: t, destinos: dest }); return { enviados: dest.length };
+      const dest = Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id && (!(p.p_destinos || []).length || p.p_destinos.includes(a.user_id))).map((a) => a.user_id);
+      if (!dest.length) return { enviados: 0, no_celular: 0 };
+      const titulo = (p.p_titulo || '').trim() || 'Liga Resenha';
+      (db.manuais = db.manuais || []).push({ titulo, texto: t, destinos: dest }); caixaNova(dest, titulo, t);
+      return { enviados: dest.length, no_celular: dest.filter(temCel).length };
     },
     renomear_acesso(p) {
       exigeAdmin(); const n = (p.p_nome || '').replace(/\s+/g, ' ').trim(); if (!n || n.length > 80) throw { message: 'nome_invalido' };

@@ -1,4 +1,4 @@
-const APP_VERSION='7.18.1';
+const APP_VERSION='7.19.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -354,7 +354,7 @@ function voltarInicio(forcar=false){
 /* ---------- Login ---------- */
 async function sair(){
   if(!confirm('Sair da conta neste aparelho?'))return;
-  await sb.auth.signOut();usuario=null;meuAcesso=null;aModo='entrar';view='acesso';render();
+  await sb.auth.signOut();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 
 /* ---------- Permissões dos administradores ---------- */
@@ -410,7 +410,7 @@ async function verificarAcesso(){
   try{
     const {data,error}=await sb.rpc('meu_acesso');if(error)throw error;
     meuAcesso=data;aMsg='';
-    if(data&&data.logado)verificarAvisos();
+    if(data&&data.logado){verificarAvisos();carregarCaixa()}
     lsSet('lr6:acesso',data&&data.admin?data:{admin:false});
     if(data&&(data.admin||data.status==='aprovado'))sb.rpc('registrar_visita').then(()=>{},()=>{});
     if(data&&data.admin)return abrirAdministracao();
@@ -476,7 +476,7 @@ async function pedirAcesso(ev){
 }
 async function sairConsulta(){
   if(!confirm('Sair da conta neste aparelho?'))return;
-  await sb.auth.signOut();usuario=null;meuAcesso=null;aModo='entrar';view='acesso';render();
+  await sb.auth.signOut();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 function renderAcesso(){
   const topo=`<section><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2>Liga Resenha</h2>${botaoInstalar('padding:6px 10px')}</div>`;
@@ -544,7 +544,7 @@ async function registroSW(){
   return r;
 }
 function nomeAparelho(){const u=navigator.userAgent;return (/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Aparelho')+' • '+new Date().toLocaleDateString('pt-BR')}
-function mudarAviso(estado,msg=''){AVISO={estado,msg};if(['usuarios','publica','acesso','inicio'].includes(view))render()}
+function mudarAviso(estado,msg=''){AVISO={estado,msg};if(CAIXA.aberto)desenharSino();if(['usuarios','publica','acesso','inicio'].includes(view))render()}
 async function verificarAvisos(){
   if(!pushSuportado())return mudarAviso(ehIOS()&&!appInstalado()?'instalar':'sem_suporte');
   if(Notification.permission==='denied')return mudarAviso('bloqueado');
@@ -607,13 +607,67 @@ function avisoAtleta(){
   const e=AVISO.estado,msg=AVISO.msg?`<p class="muted" style="margin-top:6px" role="status">${esc(AVISO.msg)}</p>`:'';
   if(e==='ligado')return msg?`<div class="aviso-atleta">${msg}</div>`:'';
   // dispensou: some o convite, fica só um botão pequeno para ativar depois
-  if(lsGet('lr6:avisos-dispensado')&&!msg)return e==='desligado'||e==='trabalhando'?`<div class="aviso-mini"><button class="ghost pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>🔔 Ativar avisos</button></div>`:e==='instalar'?'<div class="aviso-mini"><button class="ghost pub" onclick="reverAvisos()">🔔 Avisos no iPhone</button></div>':'';
-  const fechar='<button class="ghost pub" onclick="dispensarAvisos()">Agora não</button>';
+  if(lsGet('lr6:avisos-dispensado')&&!msg)return '';
+  const fechar='<button class="ghost pub" onclick="dispensarAvisos()">Agora não</button>',depois='<p class="muted" style="margin-top:6px">Depois dá para ativar pelo 🔔 no topo.</p>';
   if(e==='instalar')return `<div class="aviso-atleta"><p>🔔 Para receber os avisos da liga no iPhone, instale o app: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b> e abra pelo ícone.</p><div class="panel-actions">${fechar}</div></div>`;
-  if(e==='desligado'||e==='trabalhando')return `<div class="aviso-atleta"><p>🔔 Receba os avisos da liga neste celular: aprovação do acesso e inscrição pendente.</p><div class="panel-actions"><button class="pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>Ativar avisos</button>${fechar}</div>${msg}</div>`;
+  if(e==='desligado'||e==='trabalhando')return `<div class="aviso-atleta"><p>🔔 Receba os avisos da liga neste celular: aprovação do acesso e inscrição pendente.</p><div class="panel-actions"><button class="pub" onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>Ativar avisos</button>${fechar}</div>${msg||depois}</div>`;
   if(e==='bloqueado'&&msg)return `<div class="aviso-atleta"><p class="muted">As notificações estão bloqueadas neste celular. Para receber os avisos, libere nas configurações do celular.</p></div>`;
   return '';
 }
+// Sino no topo: avisos da conta (últimos 7 dias, mesmo sem push), ligar/desligar o push e limpar
+let CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};
+const sinoVisivel=()=>!!(usuario&&meuAcesso&&meuAcesso.logado);
+async function carregarCaixa(){
+  if(!sinoVisivel()||CAIXA.carregando)return;
+  CAIXA.carregando=true;CAIXA.erro=null;
+  try{const {data,error}=await sb.rpc('meus_avisos');if(error)throw error;
+    CAIXA.itens=data.itens||[];CAIXA.nao=data.nao_lidos||0;CAIXA.itens.forEach(x=>{if(x.novo)CAIXA.novos.add(x.id)})}
+  catch(e){CAIXA.erro='Não foi possível carregar os avisos: '+traduzErro(e)}
+  CAIXA.carregando=false;atualizarSino();
+  if(CAIXA.aberto){desenharSino();if(CAIXA.nao)marcarLidos()}
+}
+function atualizarSino(){
+  const b=$('sino'),n=$('sino-n');if(!b)return;
+  b.hidden=!sinoVisivel();
+  n.hidden=!CAIXA.nao;n.textContent=CAIXA.nao>9?'9+':String(CAIXA.nao);
+  b.setAttribute('aria-label',CAIXA.nao?`Avisos: ${CAIXA.nao} novo(s)`:'Avisos');
+}
+async function marcarLidos(){
+  CAIXA.nao=0;atualizarSino();
+  try{await sb.rpc('avisos_marcar_lidos')}catch{}
+}
+function abrirSino(){
+  CAIXA.aberto=true;CAIXA.novos=new Set(CAIXA.itens.filter(x=>x.novo).map(x=>x.id));
+  desenharSino();verificarAvisos();carregarCaixa();
+}
+function fecharSino(){CAIXA.aberto=false;CAIXA.novos=new Set();$('modal').innerHTML=''}
+function sinoCelular(){
+  const e=AVISO.estado;
+  if(e==='instalar')return '<p class="muted">No iPhone, os avisos no celular só funcionam com o app instalado: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b> e abra pelo ícone.</p>';
+  if(e==='sem_suporte')return '<p class="muted">Este navegador não recebe avisos no celular. No Android use o Chrome; no iPhone, o app instalado na Tela de Início. Os avisos continuam aparecendo aqui.</p>';
+  if(e==='bloqueado')return '<p class="muted">As notificações deste app estão bloqueadas no celular. Libere em Ajustes → Notificações (iPhone) ou nas configurações do site no Chrome (Android).</p>';
+  if(e==='verificando')return '<p class="muted">Verificando…</p>';
+  return e==='ligado'?`<div class="sino-cel"><span>✅ Ativados neste celular</span><button class="ghost" onclick="desligarAvisos()">Desativar</button></div>`
+    :`<div class="sino-cel"><span>Desativados neste celular</span><button onclick="ligarAvisos()"${e==='trabalhando'?' disabled':''}>Ativar</button></div>`;
+}
+function desenharSino(){
+  if(!CAIXA.aberto)return;
+  const lista=CAIXA.itens.length?CAIXA.itens.map(x=>`<div class="sino-item${CAIXA.novos.has(x.id)?' novo':''}"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(x.titulo)}</b><span class="muted">${fmtDataHora(x.criado_em)}</span></div>${x.texto?`<p>${esc(x.texto)}</p>`:''}</div>`).join('')
+    :CAIXA.carregando?'<p class="muted">Carregando…</p>':'<p class="muted">Nenhum aviso nos últimos 7 dias.</p>';
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharSino()"><div class="modal-box sino-box" role="dialog" aria-label="Avisos">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🔔 Avisos</h2><button class="ghost" onclick="fecharSino()" aria-label="Fechar">✕</button></div>
+    <h3 style="margin-top:12px">Avisos no celular</h3>${sinoCelular()}${AVISO.msg?`<p class="muted" role="status" style="margin-top:6px">${esc(AVISO.msg)}</p>`:''}
+    <h3 style="margin-top:14px">Recebidos</h3><p class="muted">Ficam aqui por 7 dias, mesmo que não cheguem no celular.</p>
+    ${CAIXA.erro?`<p class="muted" style="margin-top:6px">${esc(CAIXA.erro)}</p>`:''}<div class="sino-lista">${lista}</div>
+    ${CAIXA.itens.length?'<div class="panel-actions"><button class="secondary" onclick="limparCaixa()">Limpar avisos</button></div>':''}</div></div>`;
+}
+async function limparCaixa(){
+  if(!confirm('Limpar os avisos desta lista? Eles somem só para você.'))return;
+  try{const {error}=await sb.rpc('avisos_limpar');if(error)throw error;CAIXA.itens=[];CAIXA.nao=0;CAIXA.novos=new Set();atualizarSino();desenharSino()}
+  catch(e){alert('Não foi possível limpar: '+traduzErro(e))}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carregarCaixa()});
+setInterval(()=>{if(document.visibilityState==='visible')carregarCaixa()},120000);
 // Notificações: o dono escreve a mensagem e escolhe para quem (todos, vários ou um)
 let NOTIF={lista:[],carregando:false,erro:null,titulo:'',texto:'',todos:true,escolhidos:new Set(),busca:'',msg:'',enviando:false};
 function abrirNotificacoes(){view='notificacoes';NOTIF.msg='';render();carregarDestinatarios()}
@@ -623,13 +677,13 @@ async function carregarDestinatarios(){
   catch(e){NOTIF.erro='Não foi possível carregar os atletas: '+traduzErro(e)}
   NOTIF.carregando=false;if(view==='notificacoes')render();
 }
-const notifAlvos=()=>NOTIF.todos?NOTIF.lista.filter(x=>x.com_aviso):NOTIF.lista.filter(x=>x.com_aviso&&NOTIF.escolhidos.has(x.user_id));
+const notifAlvos=()=>NOTIF.todos?NOTIF.lista:NOTIF.lista.filter(x=>NOTIF.escolhidos.has(x.user_id));
 function notifMarcar(uid,on){on?NOTIF.escolhidos.add(uid):NOTIF.escolhidos.delete(uid);NOTIF.todos=false;render()}
 function renderNotificacoes(){
   const com=NOTIF.lista.filter(x=>x.com_aviso),sem=NOTIF.lista.filter(x=>!x.com_aviso),n=notifAlvos().length;
   const b=normNome(NOTIF.busca||''),filtra=x=>!b||normNome(x.nome).includes(b);
   let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Notificações</h2>
-    <p class="muted">Escreva uma mensagem e escolha quem recebe no celular. Só recebe quem ativou os avisos no app.</p></section>`;
+    <p class="muted">Escreva uma mensagem e escolha quem recebe. Todos recebem no 🔔 do app; no celular, só quem ativou os avisos.</p></section>`;
   if(NOTIF.erro)return h+`<section class="tie-card tie-pending"><p class="muted">${esc(NOTIF.erro)}</p><div class="panel-actions"><button class="secondary" onclick="carregarDestinatarios()">Tentar de novo</button></div></section>`;
   if(NOTIF.carregando&&!NOTIF.lista.length)return h+'<section><p class="muted">Carregando…</p></section>';
   h+=`<section><h3>Mensagem</h3>
@@ -637,12 +691,12 @@ function renderNotificacoes(){
     <label style="margin-top:8px">Texto<textarea id="nt-texto" rows="4" maxlength="300" placeholder="Ex.: Etapa de sábado confirmada, chegar às 8h." oninput="NOTIF.texto=this.value;$('nt-conta').textContent=this.value.length+'/300'">${esc(NOTIF.texto)}</textarea></label>
     <p class="muted" id="nt-conta" style="text-align:right">${NOTIF.texto.length}/300</p></section>`;
   h+=`<section><h3>Para quem</h3>
-    <div class="seg" style="margin-top:8px"><button class="${NOTIF.todos?'on':''}" onclick="NOTIF.todos=true;render()">Todos (${com.length})</button><button class="${NOTIF.todos?'':'on'}" onclick="NOTIF.todos=false;render()">Escolher atletas</button></div>
-    ${NOTIF.todos?`<p class="muted" style="margin-top:8px">Vai para os ${com.length} atleta(s) com avisos ligados.</p>`:`
+    <div class="seg" style="margin-top:8px"><button class="${NOTIF.todos?'on':''}" onclick="NOTIF.todos=true;render()">Todos (${NOTIF.lista.length})</button><button class="${NOTIF.todos?'':'on'}" onclick="NOTIF.todos=false;render()">Escolher atletas</button></div>
+    ${NOTIF.todos?`<p class="muted" style="margin-top:8px">Vai para as ${NOTIF.lista.length} conta(s) aprovada(s): ${com.length} também no celular.</p>`:`
     <input style="margin-top:10px" placeholder="Buscar atleta" value="${esc(NOTIF.busca)}" oninput="NOTIF.busca=this.value;const p=this.selectionStart;render();const i=$('nt-busca');if(i){i.focus();i.setSelectionRange(p,p)}" id="nt-busca">
-    <div class="notif-lista">${NOTIF.lista.filter(filtra).map(x=>`<label class="notif-item${x.com_aviso?'':' sem-aviso'}"><input type="checkbox" ${x.com_aviso?'':'disabled '}${x.com_aviso&&NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}${x.com_aviso?'':' <small class="muted">(não ativou os avisos)</small>'}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
-    <div class="panel-actions"><button class="ghost mini" onclick="NOTIF.lista.filter(x=>x.com_aviso).forEach(x=>NOTIF.escolhidos.add(x.user_id));render()">Marcar todos</button><button class="ghost mini" onclick="NOTIF.escolhidos.clear();render()">Limpar</button></div>`}
-    ${!NOTIF.lista.length?'<p class="muted" style="margin-top:8px">Nenhuma conta aprovada ainda.</p>':!com.length?`<p class="tie-card tie-pending" style="margin-top:10px;padding:10px;border-radius:10px">Ninguém ativou os avisos ainda (${sem.length} conta(s) aprovada(s)). Peça no grupo para cada atleta abrir o app e tocar em <b>🔔 Ativar avisos</b>.</p>`:sem.length?`<p class="muted" style="margin-top:8px">${sem.length} conta(s) ainda não ativaram os avisos e não recebem.</p>`:''}</section>`;
+    <div class="notif-lista">${NOTIF.lista.filter(filtra).map(x=>`<label class="notif-item${x.com_aviso?'':' sem-aviso'}"><input type="checkbox" ${NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}${x.com_aviso?'':' <small class="muted">(só no app)</small>'}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
+    <div class="panel-actions"><button class="ghost mini" onclick="NOTIF.lista.forEach(x=>NOTIF.escolhidos.add(x.user_id));render()">Marcar todos</button><button class="ghost mini" onclick="NOTIF.escolhidos.clear();render()">Limpar</button></div>`}
+    ${!NOTIF.lista.length?'<p class="muted" style="margin-top:8px">Nenhuma conta aprovada ainda.</p>':sem.length?`<p class="muted" style="margin-top:8px">${sem.length} conta(s) não ativaram os avisos no celular: recebem só no 🔔 do app.</p>`:''}</section>`;
   h+=`<section>${NOTIF.msg?`<p class="muted" role="status">${esc(NOTIF.msg)}</p>`:''}<div class="panel-actions"><button onclick="enviarNotificacao()"${!n||NOTIF.enviando?' disabled':''}>🔔 Enviar para ${n} atleta(s)</button></div></section>`;
   return h;
 }
@@ -650,20 +704,20 @@ async function enviarNotificacao(){
   if(NOTIF.enviando)return;
   const texto=NOTIF.texto.replace(/[ \t]+/g,' ').trim(),alvos=notifAlvos();
   if(!texto)return alert('Escreva a mensagem antes de enviar.');
-  if(!alvos.length)return alert('Escolha pelo menos um atleta com avisos ligados.');
+  if(!alvos.length)return alert('Escolha pelo menos um atleta.');
   if(!confirm(`Enviar a notificação para ${alvos.length} atleta(s)?`))return;
   NOTIF.enviando=true;NOTIF.msg='Enviando…';render();
   try{
     const {data,error}=await sb.rpc('push_enviar_manual',{p_titulo:NOTIF.titulo.trim()||null,p_texto:texto,p_destinos:NOTIF.todos?null:alvos.map(x=>x.user_id)});
     if(error)throw error;
-    NOTIF.msg=data.enviados?`Notificação enviada para ${data.enviados} atleta(s).`:'Ninguém com avisos ligados entre os escolhidos; nada foi enviado.';
+    NOTIF.msg=data.enviados?`Notificação enviada para ${data.enviados} atleta(s) no app${data.no_celular?` (${data.no_celular} também no celular)`:''}.`:'Nenhuma conta aprovada entre os escolhidos; nada foi enviado.';
     if(data.enviados){NOTIF.texto='';NOTIF.titulo=''}
   }catch(e){NOTIF.msg='Não enviada: '+traduzErro(e)}
   NOTIF.enviando=false;if(view==='notificacoes')render();
 }
 // tocar no aviso abre a tela Usuários
 function abrirPeloAviso(){if(ehDono())abrirUsuarios()}
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&ev.data.abrir==='usuarios')abrirPeloAviso()});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',ev=>{if(ev.data&&ev.data.abrir==='usuarios')abrirPeloAviso();if(ev.data&&ev.data.aviso)carregarCaixa()});
 // atleta sugerido: o já ligado, ou o do cadastro com o mesmo nome informado
 function atletaSugerido(a){if(a.atleta_id)return a.atleta_id;const n=normNome(a.nome_informado),x=atletas.find(t=>normNome(t.nome)===n||normNome(t.apelido||'')===n);return x?x.id:''}
 async function acaoAcesso(uid,status){
@@ -3293,11 +3347,11 @@ function painelCobranca(){
   const fechar='<button class="ghost" onclick="COB={liga:null};render()">Fechar</button>';
   if(COB.carregando)return '<div class="cobranca"><p class="muted">Carregando…</p></div>';
   if(COB.erro)return `<div class="cobranca"><p class="muted">${esc(COB.erro)}</p><div class="panel-actions">${fechar}</div></div>`;
-  const p=COB.previa.pendentes,com=p.filter(x=>x.com_aviso),sem=p.filter(x=>!x.com_aviso);
+  const p=COB.previa.pendentes,com=p.filter(x=>x.tem_conta),sem=p.filter(x=>!x.tem_conta),cel=com.filter(x=>x.com_aviso).length;
   const ult=COB.previa.ultimo_envio?`<p class="muted" style="margin-top:6px">Último aviso desta liga: ${fmtDataHora(COB.previa.ultimo_envio)}.</p>`:'';
   return `<div class="cobranca"><h3>Avisar quem não pagou</h3>
-    <p style="margin-top:6px"><b>${com.length}</b> de ${p.length} com pagamento pendente recebem o aviso no celular${com.length?': '+com.map(x=>esc(x.nome)).join(', '):''}.</p>
-    ${sem.length?`<p class="muted" style="margin-top:4px">Sem avisos ligados (mande pelo WhatsApp): ${sem.map(x=>esc(x.nome)+(x.tem_conta?'':' (sem conta no app)')).join(', ')}.</p>`:''}${ult}
+    <p style="margin-top:6px"><b>${com.length}</b> de ${p.length} com pagamento pendente recebem o aviso no 🔔 do app${com.length?` (${cel} também no celular): `+com.map(x=>esc(x.nome)).join(', '):''}.</p>
+    ${sem.length?`<p class="muted" style="margin-top:4px">Sem conta no app (mande pelo WhatsApp): ${sem.map(x=>esc(x.nome)).join(', ')}.</p>`:''}${ult}
     <div class="seg" style="margin-top:10px"><button class="${COB.modo==='pronta'?'on':''}" onclick="COB.modo='pronta';render()">Mensagem pronta</button><button class="${COB.modo==='propria'?'on':''}" onclick="COB.modo='propria';render()">Escrever mensagem</button></div>
     ${COB.modo==='pronta'?`<p class="cob-previa"><b>Inscrição pendente</b><br>${esc(cobPronta())}</p>`:`<label style="margin-top:10px">Mensagem (até 300 letras)<textarea id="cob-texto" rows="3" maxlength="300" oninput="COB.texto=this.value;$('cob-conta').textContent=this.value.length+'/300'">${esc(COB.texto||'')}</textarea></label><p class="muted" id="cob-conta" style="text-align:right">${(COB.texto||'').length}/300</p>`}
     ${COB.msg?`<p class="muted" role="status" style="margin-top:6px">${esc(COB.msg)}</p>`:''}
@@ -3315,12 +3369,12 @@ async function enviarCobranca(){
   const liga=COB.liga;if(COB.enviando||!liga)return;
   const texto=COB.modo==='propria'?(COB.texto||'').replace(/[ \t]+/g,' ').trim():null;
   if(COB.modo==='propria'&&!texto)return alert('Escreva a mensagem antes de enviar.');
-  const n=COB.previa.pendentes.filter(x=>x.com_aviso).length;
+  const n=COB.previa.pendentes.filter(x=>x.tem_conta).length;
   if(!confirm(`Enviar o aviso para ${n} atleta(s) que ainda não pagaram?`))return;
   COB.enviando=true;COB.msg='Enviando…';render();
   try{
     const {data,error}=await sb.rpc('push_cobrar_pendentes',{p_liga_id:liga,p_texto:texto});if(error)throw error;
-    COB.msg=data.enviados?`Aviso enviado para ${data.enviados} atleta(s).`:'Ninguém com avisos ligados está pendente agora; nada foi enviado.';
+    COB.msg=data.enviados?`Aviso enviado para ${data.enviados} atleta(s) no app${data.no_celular?` (${data.no_celular} também no celular)`:''}.`:'Ninguém com conta no app está pendente agora; nada foi enviado.';
     COB.previa.ultimo_envio=data.enviados?new Date().toISOString():COB.previa.ultimo_envio;
   }catch(e){COB.msg='Aviso não enviado: '+traduzErro(e)}
   COB.enviando=false;if(cobNaTela(liga))render();
@@ -3461,6 +3515,7 @@ async function finPagarPremio(id){
 }
 
 function render(){
+  atualizarSino();
   renderSync();
   if(view!=='liga'&&view!=='temporada'){$('lifecycle').innerHTML='';$('nav').innerHTML='';$('nav').style.display='none'}
   let h='';

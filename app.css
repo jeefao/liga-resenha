@@ -294,3 +294,15 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .pg-resumo .chip{font-size:12px}
 .pg-hora{font-size:12px}
 .chip.at-sup{background:rgba(59,130,246,.18);border-color:rgba(96,165,250,.45)}
+/* sino de avisos no topo */
+.sino{margin-left:auto;position:relative;flex:none;width:44px;height:44px;padding:0;font-size:21px;line-height:1;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.sino[hidden]{display:none}
+.sino-n{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.sino-n[hidden]{display:none}
+.sino-box{max-height:88vh;overflow:auto}
+.sino-cel{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.sino-lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.sino-item{padding:10px 12px;border-radius:12px;background:rgba(9,18,32,.6);border:1px solid rgba(255,255,255,.09)}
+.sino-item p{margin-top:4px}
+.sino-item .muted{font-size:12px;white-space:nowrap}
+.sino-item.novo{border-color:rgba(244,200,90,.55);background:rgba(244,200,90,.08)}

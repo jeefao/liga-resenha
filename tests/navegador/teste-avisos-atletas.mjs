@@ -69,11 +69,14 @@ try {
   t = await main(); check('consulta: convite para ativar avisos no topo', (await ev(() => view)) === 'publica' && t.includes('Ativar avisos'), (await ev(() => view + ' ' + JSON.stringify(AVISO) + document.body.innerText.slice(0, 300))));
   await page.screenshot({ path: SAIDA + '/avisos-consulta.png' });
   await clica('Agora não'); await espera(200);
-  check('"Agora não" troca o convite por um botão pequeno e lembra', !(await main()).includes('Receba os avisos') && (await ev(() => !!document.querySelector('.aviso-mini button'))) && (await ev(() => localStorage.getItem('lr6:avisos-dispensado'))) === 'true');
+  check('"Agora não" some com o convite, lembra e mostra o sino', !(await main()).includes('Receba os avisos') && (await ev(() => localStorage.getItem('lr6:avisos-dispensado'))) === 'true' && await ev(() => !document.getElementById('sino').hidden));
   await page.goto(URL0); await espera(150); await ev(PREPARA, 'aprovado'); await ev(() => verificarAcesso()); await espera(1200);
-  check('depois de reabrir, o botão pequeno continua', (await ev(() => [...document.querySelectorAll('.aviso-mini button')].some((b) => b.innerText.includes('Ativar avisos')))) && !(await main()).includes('Receba os avisos'));
-  await ev(() => document.querySelector('.aviso-mini button').click()); await espera(500);
-  check('botão pequeno liga os avisos', (await main()).includes('Avisos ligados') && (await ev(() => Object.values(__db.push || {}).some((x) => x.user_id === 'u-bia@teste'))));
+  check('depois de reabrir, sem convite; o sino continua', !(await main()).includes('Receba os avisos') && await ev(() => !document.getElementById('sino').hidden));
+  await ev(() => document.getElementById('sino').click()); await espera(500);
+  check('sino: mostra os avisos do celular desativados', (await ev(() => document.getElementById('modal').innerText)).includes('Desativados neste celular'));
+  await ev(() => [...document.querySelectorAll('#modal button')].find((b) => b.innerText.trim() === 'Ativar').click()); await espera(600);
+  check('sino: Ativar liga os avisos', (await ev(() => document.getElementById('modal').innerText)).includes('Ativados neste celular') && (await ev(() => Object.values(__db.push || {}).some((x) => x.user_id === 'u-bia@teste'))));
+  await ev(() => fecharSino());
 
   // ---- 3. Painel da liga: tags de pagamento e aviso para quem não pagou (só o dono)
   await entrar('admin@teste', 'aprovado');
@@ -86,11 +89,11 @@ try {
   check('Painel: botão de aviso ao lado de "Atletas inscritos"', await ev(() => !!document.querySelector('[onclick="abrirCobranca()"]')));
   await clica('Avisar quem não pagou'); await espera(500);
   t = await main();
-  check('prévia: 1 de 2 recebe; mostra quem mandar pelo WhatsApp', t.includes('1 de 2 com pagamento pendente recebem') && t.includes('Sem avisos ligados (mande pelo WhatsApp): Dudu Avulso (sem conta no app)'), await ev(() => (document.querySelector('.cobranca') || {}).innerText));
+  check('prévia: 1 de 2 recebe; mostra quem mandar pelo WhatsApp', t.includes('1 de 2 com pagamento pendente recebem o aviso no 🔔 do app (1 também no celular)') && t.includes('Sem conta no app (mande pelo WhatsApp): Dudu Avulso'), await ev(() => (document.querySelector('.cobranca') || {}).innerText));
   check('mensagem pronta com nome e valor da liga', t.includes('Sua inscrição na Etapa Cobrada (R$') && t.includes('50,00) ainda está pendente'));
   await page.screenshot({ path: SAIDA + '/avisos-cobranca.png', fullPage: true });
   await clica('Enviar aviso para 1'); await espera(400);
-  check('envia a mensagem pronta e confirma depois do servidor', (await ev(() => (__db.cobrancas || []).length)) === 1 && (await ev(() => __db.cobrancas[0].texto)) === null && (await main()).includes('Aviso enviado para 1 atleta(s).'));
+  check('envia a mensagem pronta e confirma depois do servidor', (await ev(() => (__db.cobrancas || []).length)) === 1 && (await ev(() => __db.cobrancas[0].texto)) === null && (await main()).includes('Aviso enviado para 1 atleta(s) no app (1 também no celular).'));
   await clica('Enviar aviso para 1'); await espera(400);
   check('repetir logo em seguida: recusa com explicação', (await main()).includes('há menos de 10 minutos') && (await ev(() => __db.cobrancas.length)) === 1);
   await ev(() => { __db.cobrancas = []; }); await clica('Escrever mensagem'); await espera(100);
@@ -139,5 +142,7 @@ try {
   abertas.cli = [{ url: 'https://app.exemplo/index.html', postMessage: (m) => mensagens.push(m), focus: async () => {} }];
   ouv.notificationclick({ notification: { close() {}, data: mostradas[0][1].data }, waitUntil: (p) => (w = p) }); await w;
   check('sw: com o app aberto, só traz para a frente', !mensagens.length);
+  ouv.push({ data: { json: () => ({ title: 'Oi', body: 'x', url: '' }) }, waitUntil: (p) => (w = p) }); await w;
+  check('sw: chegou aviso com o app aberto, avisa o app para atualizar o sino', mensagens.some((m) => m.aviso === true));
 } catch (e) { falhas.push('sw: ' + e.message); }
 console.log('OK:', ok.length); for (const f of falhas) console.log('FALHA:', f);

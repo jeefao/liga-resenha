@@ -31,17 +31,17 @@ describe('notificações escritas pelo dono', () => {
     ]);
   });
 
-  it('para todos: só quem tem avisos ligados recebe', async () => {
+  it('para todos: todas as contas aprovadas (no celular só quem tem avisos ligados)', async () => {
     await preparar();
-    expect(await dono(`select public.push_enviar_manual('Treino', 'Treino   amanhã às 19h') as r`)).toEqual({ enviados: 1 });
-    expect(await manuais()).toEqual([{ titulo: 'Treino', texto: 'Treino amanhã às 19h', destinos: [SUB] }]);
+    expect(await dono(`select public.push_enviar_manual('Treino', 'Treino   amanhã às 19h') as r`)).toEqual({ enviados: 2, no_celular: 1 });
+    expect((await manuais()).map((m) => ({ ...m, destinos: [...m.destinos].sort() }))).toEqual([{ titulo: 'Treino', texto: 'Treino amanhã às 19h', destinos: [SUB, OUTRO].sort() }]);
   });
 
-  it('para escolhidos: quem não tem avisos é ignorado; sem título usa "Liga Resenha"', async () => {
+  it('para escolhidos: quem não tem avisos recebe só no app; sem título usa "Liga Resenha"', async () => {
     await preparar();
-    expect(await dono(`select public.push_enviar_manual(null, 'Só pra você', $1) as r`, [[SUB]])).toEqual({ enviados: 1 });
-    expect(await dono(`select public.push_enviar_manual('', 'Oi', $1) as r`, [[OUTRO]])).toEqual({ enviados: 0 });
-    expect((await manuais()).map((m) => m.titulo)).toEqual(['Liga Resenha']);
+    expect(await dono(`select public.push_enviar_manual(null, 'Só pra você', $1) as r`, [[SUB]])).toEqual({ enviados: 1, no_celular: 1 });
+    expect(await dono(`select public.push_enviar_manual('', 'Oi', $1) as r`, [[OUTRO]])).toEqual({ enviados: 1, no_celular: 0 });
+    expect((await manuais()).map((m) => m.titulo)).toEqual(['Liga Resenha', 'Liga Resenha']);
   });
 
   it('texto vazio ou longo é recusado; limite de 10 por hora', async () => {

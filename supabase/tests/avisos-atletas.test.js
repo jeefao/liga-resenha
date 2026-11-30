@@ -92,11 +92,11 @@ describe('aviso de inscrição pendente', () => {
     ]);
   });
 
-  it('mensagem pronta vai só para quem não pagou e tem avisos ligados', async () => {
+  it('mensagem pronta vai para quem não pagou e tem conta no app', async () => {
     const bia = await aprovarSub();
     const id = await rodada(bia);
     await ligar(sub, 'https://push.exemplo/bia');
-    expect(await dono('select public.push_cobrar_pendentes($1) as r', [id])).toEqual({ enviados: 1 });
+    expect(await dono('select public.push_cobrar_pendentes($1) as r', [id])).toEqual({ enviados: 1, no_celular: 1 });
     const c = (await avisos()).find((x) => x.tipo === 'cobranca');
     expect(c).toMatchObject({ destinos: [SUB], titulo: 'Inscrição pendente' });
     expect(c.texto).toBe('Sua inscrição na Etapa Teste (R$ 50,00) ainda está pendente. Se já pagou, desconsidere este aviso.');
@@ -106,12 +106,12 @@ describe('aviso de inscrição pendente', () => {
     const bia = await aprovarSub();
     const id = await rodada(bia);
     await ligar(sub, 'https://push.exemplo/bia');
-    expect(await dono('select public.push_cobrar_pendentes($1, $2) as r', [id, '  Pix até sexta,   valeu! '])).toEqual({ enviados: 1 });
+    expect(await dono('select public.push_cobrar_pendentes($1, $2) as r', [id, '  Pix até sexta,   valeu! '])).toEqual({ enviados: 1, no_celular: 1 });
     expect((await avisos()).find((x) => x.tipo === 'cobranca').texto).toBe('Pix até sexta, valeu!');
     await expect(dono('select public.push_cobrar_pendentes($1) as r', [id])).rejects.toThrow(/cobranca_recente/);
     await db.query(`update public.push_avisos set criado_em = now() - interval '1 hour' where tipo = 'cobranca'`);
     await dono(`select public.fin_marcar_inscricao($1, $2, 'pago', 5000) as r`, [id, bia]);
-    expect(await dono('select public.push_cobrar_pendentes($1) as r', [id])).toEqual({ enviados: 0 });
+    expect(await dono('select public.push_cobrar_pendentes($1) as r', [id])).toEqual({ enviados: 0, no_celular: 0 });
     await expect(dono('select public.push_cobrar_pendentes($1, $2) as r', [id, 'x'.repeat(301)])).rejects.toThrow(/texto_longo/);
   });
 
