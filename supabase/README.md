@@ -58,6 +58,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    23. `supabase/migrations/20261129000011_notificacoes_manuais.sql` (Notificações: o dono escreve a mensagem e escolhe quem recebe)
    24. `supabase/migrations/20261129000012_premiacao.sql` (Premiação da rodada relâmpago e da temporada com data prevista; fica "a pagar" no Finanças)
    25. `supabase/migrations/20261129000013_temporadas_encerradas.sql` (Temporadas encerradas: classificação final congelada, visível na consulta e no painel do atleta)
+   26. `supabase/migrations/20261129000014_suplentes_hora_pagamento.sql` (Suplentes da rodada e hora completa do pagamento: ordem de prioridade da lista)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.

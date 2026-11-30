@@ -24,7 +24,7 @@ const st = (r) => Object.fromEntries(r.inscritos.map((i) => [i.posicao + ' ' + i
 describe('situação dos pagamentos da liga (tags Pago / Falta pagamento)', () => {
   it('sem cobrança: só avisa que não cobra', async () => {
     const { id } = await preparar();
-    expect(await sub('select public.situacao_pagamentos($1) as r', [id])).toEqual({ cobranca: false, inscritos: [] });
+    expect(await sub('select public.situacao_pagamentos($1) as r', [id])).toEqual({ cobranca: false, inscritos: [], suplentes: [] });
   });
 
   it('com cobrança: pago, isento e pendente por posição, sem valores', async () => {
@@ -36,7 +36,8 @@ describe('situação dos pagamentos da liga (tags Pago / Falta pagamento)', () =
     expect(r.cobranca).toBe(true);
     expect(st(r)).toEqual({ '1 Bia Teste': 'pago', '2 Caio Nome': 'pendente', '3 Ana Nome': 'isento' });
     expect(JSON.stringify(r)).not.toMatch(/valor|5000/);
-    expect(await dono('select public.situacao_pagamentos($1) as r', [id])).toEqual(r);
+    const semHora = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'hora' ? undefined : v)));
+    expect(semHora(await dono('select public.situacao_pagamentos($1) as r', [id]))).toEqual(r);
   });
 
   it('só administradores e atletas aprovados; liga na lixeira não aparece para atleta', async () => {
@@ -44,6 +45,6 @@ describe('situação dos pagamentos da liga (tags Pago / Falta pagamento)', () =
     await expect(outro('select public.situacao_pagamentos($1) as r', [id])).rejects.toThrow(/acesso_negado/);
     await expect(anon('select public.situacao_pagamentos($1) as r', [id])).rejects.toThrow(/permission denied|acesso_negado/);
     await dono('select public.mover_para_lixeira($1) as r', [id]);
-    expect(await sub('select public.situacao_pagamentos($1) as r', [id])).toEqual({ cobranca: false, inscritos: [] });
+    expect(await sub('select public.situacao_pagamentos($1) as r', [id])).toEqual({ cobranca: false, inscritos: [], suplentes: [] });
   });
 });

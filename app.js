@@ -1,4 +1,4 @@
-const APP_VERSION='7.17.0';
+const APP_VERSION='7.18.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -9,7 +9,7 @@ const FORMATS={
 28:{counts:[7,7,2,0],label:'2 melhores de cada grupo + 2 melhores terceiros'},
 32:{counts:[8,8,0,0],label:'2 melhores de cada grupo'}
 };
-const SIZES=[16,20,24,28,32];
+const SIZES=[16,20,24,28,32],SUP_MAX=4;
 const STATUS_LABEL={preparacao:'Em preparação',andamento:'Em andamento',finalizada:'Finalizada',arquivada:'Arquivada'};
 const ETAPA_LABEL={cadastro:'Cadastro de atletas',sorteio:'Sorteio dos grupos',grupos:'Fase de grupos',mata_mata:'Mata-mata',encerrada:'Encerrada'};
 const ABA_DA_ETAPA={cadastro:'Atletas',sorteio:'Grupos',grupos:'Jogos',mata_mata:'Mata-mata',encerrada:'Chave'};
@@ -71,6 +71,8 @@ function validarDados(x){
   d.drawn=d.status==='drawn'||(d.status==='ended'&&!!x.drawn);
   // ids: atleta do cadastro em cada posição (null = nome sem vínculo)
   d.ids=Array.isArray(x.ids)&&x.ids.length===d.names.length?x.ids.map(v=>typeof v==='string'&&v?v:null):d.names.map(()=>null);
+  // suplentes da rodada (até 4): sobem para a lista quando alguém sai antes do sorteio
+  if(Array.isArray(x.suplentes))d.suplentes=x.suplentes.filter(s=>s&&typeof s.nome==='string'&&s.nome.trim()).slice(0,SUP_MAX).map(s=>({nome:s.nome,id:typeof s.id==='string'&&s.id?s.id:null}));
   // ordem dos cruzamentos das quartas ('antiga' = ligas que já tinham placar no mata-mata antes da troca)
   if(x.ordemChave==='antiga'||x.ordemChave==='planilha')d.ordemChave=x.ordemChave;
   // substituições no mata-mata (lesão) e W.O.
@@ -88,7 +90,7 @@ function comDados(d,fn){const old=S;S=d;try{return fn()}finally{S=old}}
 function etapaDe(d){return comDados(d,()=>{if(S.status==='draft')return 'cadastro';if(S.status==='started')return 'sorteio';if(S.status==='ended')return 'encerrada';return complete()?'mata_mata':'grupos'})}
 function statusDe(d){return d.status==='draft'?'preparacao':d.status==='ended'?'finalizada':'andamento'}
 function statusAtual(){const s=statusDe(S);return s==='finalizada'&&L&&L.status==='arquivada'?'arquivada':s}
-function dadosParaServidor(d=S){return JSON.parse(JSON.stringify({names:d.names,ids:d.ids||d.names.map(()=>null),scores:d.scores,finals:d.finals,breaks:d.breaks||{},drawn:!!d.drawn,status:d.status,...(d.ordemChave?{ordemChave:d.ordemChave}:{}),...(d.subs&&d.subs.length?{subs:d.subs}:{}),...(d.gsubs&&d.gsubs.length?{gsubs:d.gsubs}:{}),...(d.sorteioMata&&Object.keys(d.sorteioMata).length?{sorteioMata:d.sorteioMata}:{}),...(d.wo&&Object.keys(d.wo).length?{wo:d.wo}:{})}))}
+function dadosParaServidor(d=S){return JSON.parse(JSON.stringify({names:d.names,ids:d.ids||d.names.map(()=>null),scores:d.scores,finals:d.finals,breaks:d.breaks||{},drawn:!!d.drawn,status:d.status,...(d.ordemChave?{ordemChave:d.ordemChave}:{}),...(d.subs&&d.subs.length?{subs:d.subs}:{}),...(d.gsubs&&d.gsubs.length?{gsubs:d.gsubs}:{}),...(d.suplentes&&d.suplentes.length?{suplentes:d.suplentes}:{}),...(d.sorteioMata&&Object.keys(d.sorteioMata).length?{sorteioMata:d.sorteioMata}:{}),...(d.wo&&Object.keys(d.wo).length?{wo:d.wo}:{})}))}
 // Cruzamentos das quartas (índices das duplas D1..D8). Ordem da planilha:
 // Q1 = 1-2 x 15-16, Q2 = 5-6 x 11-12, Q3 = 7-8 x 9-10, Q4 = 3-4 x 13-14; Semi 1 = Q1 x Q2, Semi 2 = Q3 x Q4.
 // Ligas que já tinham placar no mata-mata antes da mudança continuam na ordem antiga.
@@ -304,16 +306,28 @@ async function abrirLiga(id,{ignorarCache=false}={}){
 // situação do pagamento de cada inscrito da liga aberta (tags Pago / Falta pagamento); por posição na lista
 let pagLiga={id:null,cobranca:false,st:{}};
 async function carregarPagLiga(id){
-  pagLiga={id,cobranca:false,st:{}};
+  pagLiga={id,cobranca:false,st:{},ordem:{},hora:{}};
   let r;try{r=await sb.rpc('situacao_pagamentos',{p_liga_id:id})}catch{return}
   if(r.error||!r.data||pagLiga.id!==id)return;
-  const st={};(r.data.inscritos||[]).forEach(i=>st[i.posicao]=i.status);
-  pagLiga={id,cobranca:!!r.data.cobranca,st};
+  // por chave da pessoa (id do atleta ou nome): a situação acompanha quem sobe ou muda de lugar
+  const st={},ordem={},hora={};
+  [...(r.data.inscritos||[]),...(r.data.suplentes||[])].forEach(i=>{st[i.chave]=i.status;if(i.ordem)ordem[i.chave]=i.ordem;if(i.hora)hora[i.chave]=i.hora});
+  pagLiga={id,cobranca:!!r.data.cobranca,st,ordem,hora};
   if(L&&L.id===id&&((view==='liga'&&tab==='Painel')||(view==='publica-etapa'&&S&&!S.drawn)))render();
 }
-const pagDe=i=>pagLiga.cobranca&&L&&pagLiga.id===L.id?pagLiga.st[i+1]||'pendente':null;
-// nomes preenchidos em ordem alfabética, com a posição original (para a situação do pagamento)
-const inscritosAZ=()=>S.names.map((n,i)=>({n:String(n||'').trim(),i})).filter(x=>x.n).sort((a,b)=>a.n.localeCompare(b.n,'pt',{sensitivity:'base'}));
+const pagAtual=()=>pagLiga.cobranca&&L&&pagLiga.id===L.id;
+const sups=()=>S.suplentes||(S.suplentes=[]);
+const chavePag=(nome,id)=>id||'nome:'+String(nome||'').trim().toLowerCase();
+const chaveDe=(i,sup)=>sup?chavePag(sups()[i].nome,sups()[i].id):chavePag(S.names[i],S.ids[i]);
+const pagDe=i=>pagAtual()?pagLiga.st[chaveDe(i)]||'pendente':null;
+const pagSup=k=>pagAtual()?pagLiga.st[chaveDe(k,true)]||'pendente':null;
+// ordem da lista: quem pagou (ou é isento) primeiro, na ordem do pagamento; depois quem falta, na ordem de chegada
+function emOrdem(itens,sup){
+  const o=x=>pagAtual()?pagLiga.ordem[chaveDe(x.i,sup)]:null;
+  return itens.sort((a,b)=>{const x=o(a),y=o(b);return (x==null)-(y==null)||(x||0)-(y||0)||a.i-b.i});
+}
+const inscritosOrdem=()=>emOrdem(S.names.map((n,i)=>({n:String(n||'').trim(),i})).filter(x=>x.n),false);
+const suplentesOrdem=()=>emOrdem(sups().map((x,i)=>({n:String(x.nome||'').trim(),i})).filter(x=>x.n),true);
 // blocos com seta: começam fechados ao entrar na liga e ficam como o usuário deixou
 let DOBRAS=new Set();
 const dobra=k=>`${DOBRAS.has(k)?' open':''} ontoggle="DOBRAS[this.open?'add':'delete']('${k}')"`;
@@ -775,24 +789,20 @@ async function carregarLista(){
   if(view==='inicio')render();
 }
 function pendenteNoAparelho(id){const c=lsGet(cacheKey(id));return !!(c&&c.pendente)}
-function ligaCard(x){
-  const pend=pendenteNoAparelho(x.id);
-  return `<div class="liga-card">
-   <div class="row" style="justify-content:space-between;align-items:flex-start">
-    <div><h3>${esc(x.nome)}</h3><p class="muted">${fmtData(x.data)} • ${x.participantes} atletas</p></div>
-    <span class="chip st-${x.status}">${STATUS_LABEL[x.status]||esc(x.status)}</span>
-   </div>
-   <p style="margin-top:8px">Etapa: <b>${ETAPA_LABEL[x.etapa]||esc(x.etapa)}</b></p>
-   <p class="muted">Último salvamento: ${fmtDataHora(x.atualizado_em)} • versão ${x.versao}</p>
-   ${pend?'<p class="warn" style="margin-top:4px">⚠ Alterações pendentes neste aparelho — abra a liga para enviar</p>':''}
-   <div class="panel-actions">
-    <button onclick="abrirLiga('${x.id}')">ABRIR</button>
-    <button class="secondary" onclick="duplicarLiga('${x.id}')">Duplicar</button>
-    ${x.status==='finalizada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',true)">Arquivar</button>`:''}
-    ${x.status==='arquivada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',false)">Desarquivar</button>`:''}
-    <button class="ghost" onclick="moverParaLixeira('${x.id}')">🗑 Lixeira</button>
-   </div></div>`;
+// tela inicial: uma linha por liga/temporada; tocar abre; ⋯ guarda as outras ações
+function linhaLiga(x){
+  const pend=pendenteNoAparelho(x.id),acoes=[`<button class="secondary" onclick="duplicarLiga('${x.id}')">Duplicar</button>`,
+    x.status==='finalizada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',true)">Arquivar</button>`:'',
+    x.status==='arquivada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',false)">Desarquivar</button>`:'',
+    `<button class="ghost" onclick="moverParaLixeira('${x.id}')">🗑 Lixeira</button>`].join('');
+  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirLiga('${x.id}')" aria-label="Abrir ${esc(x.nome)}"><span class="linha-tit">${esc(x.nome)}</span><span class="muted">${fmtData(x.data)} • ${x.participantes} atletas • ${esc(ETAPA_LABEL[x.etapa]||x.etapa)}</span>${pend?'<span class="warn">⚠ alterações pendentes neste aparelho</span>':''}</button><span class="chip st-${x.status}">${STATUS_LABEL[x.status]||esc(x.status)}</span><details class="linha-mais"><summary aria-label="Mais ações de ${esc(x.nome)}">⋯</summary><div class="linha-menu">${acoes}</div></details></div>`;
 }
+function linhaTemporada(t){
+  const R=regrasCompletas(t.regras),n=lista.filter(l=>l.temporada_id===t.id).length,d=dataTemporada(t,lista);
+  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirTemporada('${t.id}')" aria-label="Abrir ${esc(t.nome)}"><span class="linha-tit">${esc(t.nome)}</span><span class="muted">${n} de ${R.etapas} etapas${d&&d>=hoje()?' • próxima '+fmtData(d):''}</span></button><span class="chip st-${t.status==='andamento'?'andamento':t.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[t.status]||esc(t.status)}</span></div>`;
+}
+const linhas=l=>'<div class="linhas">'+l.join('')+'</div>';
+const maisLinhas=(tit,l)=>l.length?`<details class="mais-linhas"><summary><b>${tit} (${l.length})</b></summary>${linhas(l)}</details>`:'';
 function renderInicioRestrito(){
   const pl=pode('placares'),fin=pode('financeiro_ver');
   const acesso=[pl&&'lançar placares nas ligas sorteadas',fin&&(pode('financeiro_lancar')?'cuidar das finanças':'ver as finanças')].filter(Boolean);
@@ -814,9 +824,10 @@ function renderInicio(){
    <p style="margin-top:6px">${antiga.d.names.length} atletas • ${esc(statusText(antiga.d))} • ${esc(antiga.d.names.slice(0,4).filter(Boolean).join(', '))}${antiga.d.names.filter(Boolean).length>4?'…':''}</p>
    <p class="muted" style="margin-top:6px">Ela continua guardada aqui. Você pode importá-la como uma nova liga online.</p>
    <div class="panel-actions"><button onclick="importarAntiga()">Importar como nova liga</button><button class="secondary" onclick="baixarAntiga()">Baixar backup</button><button class="ghost" onclick="ocultarAntiga()">Ocultar aviso</button></div></section>`;
-  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Temporadas</h2><button class="secondary" onclick="view='nova-temporada';render()">+ Nova temporada</button></div>${tAtivas.length?'<div class="ligas-list" style="margin-top:10px">'+tAtivas.map(temporadaCard).join('')+'</div>':'<p class="muted" style="margin-top:8px">Nenhuma temporada ainda.</p>'}${tArquivadas.length?`<details style="margin-top:10px"><summary><b>Temporadas arquivadas (${tArquivadas.length})</b></summary><div class="ligas-list" style="margin-top:10px">${tArquivadas.map(temporadaCard).join('')}</div></details>`:''}</section>`;
-  h+=`<section><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted">Carregando…</p>':ativas.length?'<div class="ligas-list">'+ativas.map(ligaCard).join('')+'</div>':listaInfo.origem==='cache'?'<p class="muted">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted">Nenhuma liga ainda.</p>'}</section>`;
-  if(arquivadas.length)h+=`<section><details><summary><b>Arquivadas (${arquivadas.length})</b></summary><div class="ligas-list" style="margin-top:10px">${arquivadas.map(ligaCard).join('')}</div></details></section>`;
+  const tVer=tAtivas.filter(t=>t.status==='andamento'),tVerF=tVer.length?tVer:tAtivas.slice(0,1),tOutras=tAtivas.filter(t=>!tVerF.includes(t));
+  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Temporadas</h2><button class="secondary" onclick="view='nova-temporada';render()">+ Nova temporada</button></div>${tAtivas.length?linhas(tVerF.map(linhaTemporada)):'<p class="muted" style="margin-top:8px">Nenhuma temporada ainda.</p>'}${maisLinhas('Outras temporadas',tOutras.map(linhaTemporada))}${maisLinhas('Temporadas arquivadas',tArquivadas.map(linhaTemporada))}</section>`;
+  const RVER=3;
+  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:8px">Carregando…</p>':ativas.length?linhas(ativas.slice(0,RVER).map(linhaLiga)):listaInfo.origem==='cache'?'<p class="muted" style="margin-top:8px">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted" style="margin-top:8px">Nenhuma liga ainda.</p>'}${maisLinhas('Mais ligas relâmpago',ativas.slice(RVER).map(linhaLiga))}${maisLinhas('Arquivadas',arquivadas.map(linhaLiga))}</section>`;
   h+=`<section><h3>Backups</h3><p class="muted" style="margin-top:6px">Exporte todas as ligas num arquivo. A importação sempre cria ligas novas e nunca altera as existentes.</p>
    ${ehDono()?`<p style="margin-top:8px"><b>Backup completo</b> (ligas, temporadas, regulamentos, atletas e finanças): ${ultimoBackup()?'último feito neste aparelho em '+fmtDataHora(ultimoBackup()):'<span class="pg-falta chip">nunca feito neste aparelho</span>'}. Faça um por mês e guarde o arquivo fora do celular (e-mail, Drive ou computador).</p>`:''}
    <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar todas as ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></section>`;
@@ -982,20 +993,44 @@ function incluirNaSelecao(sel,a){
   if(sel.length>=capacity())return 'cheia';
   sel.push({id:a.id,nome:a.nome});return 'ok';
 }
+// suplentes: com a lista cheia, quem é marcado entra como suplente (até 4);
+// quando alguém sai da lista, o 1º suplente (na ordem mostrada: pagos primeiro) sobe
+function incluirSuplente(a){
+  if(sups().some(x=>(x.id&&x.id===a.id)||normNome(x.nome)===normNome(a.nome)))return 'ja';
+  if(sups().length>=SUP_MAX)return 'cheia';
+  sups().push({nome:a.nome,id:a.id||null});return 'ok';
+}
+function subirSuplentes(sel,ev){
+  while(sel.length<capacity()&&sups().length){
+    const k=suplentesOrdem()[0].i,x=S.suplentes.splice(k,1)[0];
+    sel.push({id:x.id,nome:x.nome});ev.push({tipo:'cadastro',descricao:x.nome+' subiu dos suplentes para a liga'});
+  }
+}
+function retirarDaSelecao(sel,k,nome){
+  sel.splice(k,1);const ev=[{tipo:'cadastro',descricao:nome+' retirado da liga'}];
+  subirSuplentes(sel,ev);definirSelecao(sel,ev);
+  if(ev.length>1)PAG_MSG=ev.slice(1).map(e=>e.descricao).join(' • ')+'.';
+}
+function removerSuplente(k){
+  if(S.status!=='draft'||!sups()[k])return;
+  const x=S.suplentes.splice(k,1)[0];persist([{tipo:'cadastro',descricao:x.nome+' retirado dos suplentes'}]);renderMantendoLista();
+}
 function toggleAtleta(id){
   if(S.status!=='draft')return;
   const a=atletaPorId(id);if(!a)return;
-  const sel=selecionados();
+  const sel=selecionados(),ks=sups().findIndex(x=>x.id===id);
+  if(ks>=0)return removerSuplente(ks);
   const k=sel.findIndex(x=>x.id===id);
-  if(k>=0){sel.splice(k,1);definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' retirado da liga'}])}
-  else if(incluirNaSelecao(sel,a)==='cheia')alert('A liga já tem '+capacity()+' atletas. Retire alguém ou aumente a quantidade.');
-  else definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' incluído na liga'}]);
+  if(k>=0)retirarDaSelecao(sel,k,a.nome);
+  else if(incluirNaSelecao(sel,a)!=='cheia')definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' incluído na liga'}]);
+  else if(incluirSuplente(a)==='ok')persist([{tipo:'cadastro',descricao:a.nome+' incluído como suplente'}]);
+  else alert('A liga já tem '+capacity()+' atletas e '+SUP_MAX+' suplentes. Retire alguém ou aumente a quantidade.');
   renderMantendoLista();
 }
 function removerPosicao(i){
   if(S.status!=='draft')return;
-  const nome=S.names[i];
-  definirSelecao(selecionados().filter(x=>x.i!==i),[{tipo:'cadastro',descricao:nome+' retirado da liga'}]);
+  const sel=selecionados(),k=sel.findIndex(x=>x.i===i);if(k<0)return;
+  retirarDaSelecao(sel,k,S.names[i]);
   renderMantendoLista();
 }
 // Redesenha sem a lista de atletas voltar para o topo nem a tela pular
@@ -1009,24 +1044,31 @@ function novoAtletaNaLiga(nome=''){
   abrirAtletaForm(null,String(nome||'').trim(),a=>{
     if(view==='liga'&&S&&S.status==='draft'){
       const sel=selecionados();
-      if(incluirNaSelecao(sel,a)==='cheia')alert(a.nome+' foi cadastrado, mas a liga já está completa.');
-      else definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' cadastrado e incluído na liga'}]);
+      if(incluirNaSelecao(sel,a)!=='cheia')definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' cadastrado e incluído na liga'}]);
+      else if(incluirSuplente(a)==='ok')persist([{tipo:'cadastro',descricao:a.nome+' cadastrado e incluído como suplente'}]);
+      else alert(a.nome+' foi cadastrado, mas a liga e os suplentes já estão completos.');
     }
     atlBuscaLiga='';render();
   });
 }
 function listaSelecaoHtml(){
   if(!atletas.length)return `<p class="muted">${atletasInfo.carregando?'Carregando cadastro…':'Cadastro vazio. Use "+ Novo atleta" ou "Colar lista".'}</p>`;
-  const b=normNome(atlBuscaLiga),cheia=selecionados().length>=capacity(),ids=new Set(S.ids.filter(Boolean));
+  const b=normNome(atlBuscaLiga),cheia=selecionados().length>=capacity()&&sups().length>=SUP_MAX,sid=new Set(sups().map(x=>x.id).filter(Boolean)),ids=new Set([...S.ids.filter(Boolean),...sid]);
   const l=atletas.filter(a=>(a.situacao!=='inativo'||ids.has(a.id))&&(!b||normNome(a.nome+' '+(a.apelido||'')).includes(b)));
   if(!l.length)return `<p class="muted">Nenhum atleta encontrado.</p>${b?`<div class="panel-actions"><button class="secondary" onclick="novoAtletaNaLiga(atlBuscaLiga)">Cadastrar “${esc(atlBuscaLiga.trim())}”</button></div>`:''}`;
-  return '<div class="sel-list">'+l.map(a=>{const on=ids.has(a.id);return `<label class="sel-item${on?' on':''}"><input type="checkbox" ${on?'checked':''} ${!on&&cheia?'disabled':''} onchange="toggleAtleta('${a.id}')"><span>${esc(a.nome)}${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}${a.situacao==='convidado'?' <span class="chip at-convidado">convidado</span>':''}</span></label>`}).join('')+'</div>';
+  return '<div class="sel-list">'+l.map(a=>{const on=ids.has(a.id);return `<label class="sel-item${on?' on':''}"><input type="checkbox" ${on?'checked':''} ${!on&&cheia?'disabled':''} onchange="toggleAtleta('${a.id}')"><span>${esc(a.nome)}${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}${a.situacao==='convidado'?' <span class="chip at-convidado">convidado</span>':''}${sid.has(a.id)?' <span class="chip pg-isento">suplente</span>':''}</span></label>`}).join('')+'</div>';
 }
 function renderAtletasLiga(){
   const draft=S.status==='draft',sel=selecionados(),n=capacity(),semVinculo=sel.filter(x=>!x.id).length;
   let h=`<section><h2>Atletas da liga</h2><p class="muted">${draft?'Marque quem vai jogar. Cada alteração é salva automaticamente.':'Lista bloqueada depois de iniciar a liga.'}</p>${configHtml()}
    <h3 style="margin-top:14px">Selecionados: <span class="${sel.length===n?'ok':'warn'}">${sel.length} / ${n}</span></h3>`;
   h+=sel.length?'<div class="sel-chips">'+sel.map(x=>`<span class="chip ${x.id?'at-sel':'at-sem'}">${esc(x.nome)}${x.id?'':' ⚠'}${draft?`<button class="chip-x" onclick="removerPosicao(${x.i})" aria-label="Retirar ${esc(x.nome)}">✕</button>`:''}</span>`).join('')+'</div>':'<p class="muted" style="margin-top:6px">Ninguém selecionado ainda.</p>';
+  if(draft||sups().length){
+    h+=`<h3 style="margin-top:14px">Suplentes: ${sups().length} / ${SUP_MAX}</h3>`;
+    h+=sups().length?'<div class="sel-chips">'+suplentesOrdem().map((x,k)=>`<span class="chip at-sup">S${k+1} ${esc(x.n)}${draft?`<button class="chip-x" onclick="removerSuplente(${x.i})" aria-label="Retirar ${esc(x.n)} dos suplentes">✕</button>`:''}</span>`).join('')+'</div>':'';
+    if(draft)h+=`<p class="muted" style="margin-top:6px">${sel.length>=n?'Lista completa: quem você marcar agora entra como suplente.':'Quando a lista completar, quem você marcar entra como suplente.'} Ao retirar alguém da lista, o 1º suplente sobe.</p>`;
+  }
+  if(PAG_MSG&&draft)h+=`<p class="muted" role="status" style="margin-top:8px">${esc(PAG_MSG)}</p>`;
   if(semVinculo)h+=`<p class="warn" style="margin-top:10px">⚠ ${semVinculo} nome(s) sem vínculo com o cadastro de atletas.</p>${L.status==='arquivada'?'<p class="muted">Desarquive a liga para vincular.</p>':'<div class="panel-actions"><button class="secondary" onclick="vincularCadastro()">Vincular ao cadastro</button></div>'}`;
   if(draft){
     h+=`<div class="form-grid" style="margin-top:14px"><label>Buscar atleta<input id="selBusca" value="${esc(atlBuscaLiga)}" placeholder="Nome ou apelido" oninput="atlBuscaLiga=this.value;$('selLista').innerHTML=listaSelecaoHtml()"></label></div>
@@ -1058,10 +1100,11 @@ async function aplicarColarLista(){
       data.filter(Boolean).forEach(atualizarAtletaLocal);
     }
     const sel=selecionados(),fora=[];let n=0;
-    for(const linha of linhas){const a=acharAtleta(linha,true);if(!a)continue;const r=incluirNaSelecao(sel,a);if(r==='cheia')fora.push(a.nome);else if(r!=='ja')n++}
-    if(n)definirSelecao(sel,[{tipo:'cadastro',descricao:n+' atleta(s) incluídos por lista colada'}]);
+    let ns=0;
+    for(const linha of linhas){const a=acharAtleta(linha,true);if(!a||sups().some(x=>x.id===a.id))continue;const r=incluirNaSelecao(sel,a);if(r==='ok'||r==='vinculado')n++;else if(r==='cheia'){const q=incluirSuplente(a);if(q==='ok')ns++;else if(q==='cheia')fora.push(a.nome)}}
+    if(n||ns)definirSelecao(sel,[{tipo:'cadastro',descricao:n+' atleta(s) incluídos por lista colada'+(ns?' e '+ns+' como suplente(s)':'')}]);
     fecharModal();render();
-    if(fora.length)alert('A liga ficou completa. Não entraram: '+fora.join(', '));
+    if(ns||fora.length)alert((ns?'A liga ficou completa. '+ns+' entraram como suplentes.':'')+(fora.length?(ns?'\n\n':'')+'Liga e suplentes completos. Não entraram: '+fora.join(', '):''));
   }catch(e){$('clMsg').textContent='Nada foi alterado: '+traduzErro(e);$('clBtn').disabled=false}
 }
 async function vincularCadastro(){
@@ -1250,11 +1293,6 @@ async function salvarTemporada(campos,motivo){
 }
 
 /* Início: cartões das temporadas */
-function temporadaCard(t){
-  const R=regrasCompletas(t.regras),n=lista.filter(l=>l.temporada_id===t.id).length;
-  return `<div class="liga-card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>${esc(t.nome)}</h3><p class="muted">${t.inicio?'Início '+fmtData(t.inicio)+' • ':''}${n} de ${R.etapas} etapas criadas</p></div><span class="chip st-${t.status==='andamento'?'andamento':t.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[t.status]||esc(t.status)}</span></div>
-   <div class="panel-actions"><button onclick="abrirTemporada('${t.id}')">ABRIR</button></div></div>`;
-}
 
 /* Formulário de regras (nova temporada e aba Regras) */
 function regrasFormHtml(R,bloqueado){
@@ -1554,9 +1592,8 @@ function voltarConsulta(){
 }
 function renderEtapaPublica(){return resumoRodada()+renderEtapaPublicaConteudo()}
 function renderEtapaPublicaConteudo(){
-  if(!S.drawn){const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']};
-    return `<section><h2>Atletas confirmados</h2><p class="muted">Grupos ainda não sorteados.</p><ol class="lista-insc" style="margin-top:8px">${inscritosAZ().map(({n,i})=>{const p=PAG[pagDe(i)];
-      return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`}).join('')}</ol></section>`}
+  if(!S.drawn){const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']},li=(n,st)=>{const p=PAG[st];return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`};
+    return `<section><h2>Atletas confirmados</h2><p class="muted">Grupos ainda não sorteados.</p><ol class="lista-insc" style="margin-top:8px">${inscritosOrdem().map(({n,i})=>li(n,pagDe(i))).join('')}</ol>${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i))).join('')}</ol>`:''}</section>`}
   if(tab==='Grupos')return renderGroups();
   if(tab==='Jogos')return renderGroupGames();
   if(tab==='Classificação')return renderClassification();
@@ -2374,14 +2411,18 @@ if(S.status!=='draft'||!SIZES.includes(n)){
 el.value=String(capacity());return;
 }
 if(n===capacity())return;
-const sel=selecionados();
-if(sel.length>n&&!confirm('Manter somente os primeiros '+n+' atletas selecionados?')){
+let sel=selecionados();
+const sobra=sel.slice(n),fora=[...sobra,...sups()].slice(SUP_MAX).map(x=>x.nome);
+if(sobra.length&&!confirm('A liga fica com os primeiros '+n+' atletas; os outros '+sobra.length+' vão para os suplentes.'+(fora.length?'\n\nSaem da lista (passa de '+SUP_MAX+' suplentes): '+fora.join(', '):'')+'\n\nContinuar?')){
 el.value=String(capacity());return;
 }
+S.suplentes=[...sobra.map(x=>({nome:x.nome,id:x.id||null})),...sups()];sel=sel.slice(0,n);
+const ev=[{tipo:'configuracao',descricao:'Quantidade de atletas alterada para '+n}];
+S.names=Array(n).fill('');subirSuplentes(sel,ev);S.suplentes.splice(SUP_MAX);
 S.names=Array.from({length:n},(_,i)=>sel[i]?sel[i].nome:'');
 S.ids=Array.from({length:n},(_,i)=>sel[i]?sel[i].id||null:null);
 S.scores={};S.finals={};S.breaks={};S.drawn=false;
-persist([{tipo:'configuracao',descricao:'Quantidade de atletas alterada para '+n}]);
+persist(ev);
 tab='Atletas';render();
 }
 function clearNames(){
@@ -2389,6 +2430,7 @@ if(S.status!=='draft')return;
 if(!confirm('Limpar a seleção de atletas desta liga?'))return;
 S.names=Array(capacity()).fill('');
 S.ids=Array(capacity()).fill(null);
+S.suplentes=[];
 S.scores={};S.finals={};S.breaks={};
 persist([{tipo:'cadastro',descricao:'Seleção de atletas limpa'}]);
 tab='Atletas';render();
@@ -2681,9 +2723,32 @@ function heroActionHtml(){
   return '<button onclick="tab=\'Chave\';render()">VER CHAVE</button>';
 }
 function renderHome(){
-  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section>${resumoRodada()}<section><details${dobra('fluxo')}><summary><h2 class="dobra-tit">Fluxo da competição</h2></summary><div class="grid-4" style="margin-top:10px"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></details></section><section><details${dobra('inscritos')}><summary><h2 class="dobra-tit">Atletas inscritos (${inscritosAZ().length})</h2></summary>${botaoCobranca()?`<div class="row" style="justify-content:flex-end;margin-top:8px">${botaoCobranca()}</div>`:''}${painelCobranca()}${PAG_MSG?`<p class="muted" role="status" style="margin-top:8px">${esc(PAG_MSG)}</p>`:''}<div class="list-card inscritos" style="margin-top:10px">${(()=>{const az=inscritosAZ(),vagos=S.names.length-az.length;
-    return az.map(({n,i},k)=>{const p=pagDe(i);return `<div>${String(k+1).padStart(2,'0')} • <span class="name">${esc(n)}</span>${p&&pode('financeiro_lancar')?' '+seletorPag(i,p):p==='pago'?' <span class="chip pg-ok">Pago</span>':p==='isento'?' <span class="chip pg-isento">Isento</span>':p==='pendente'?' <span class="chip pg-falta">Falta pagamento</span>':''}</div>`}).join('')
-      +Array.from({length:vagos},(_,k)=>`<div>${String(az.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')})()}</div></details></section>`+(L&&!L.temporada_id?blocoPremiacao(L.id,null):'');
+  return `<section><h2>Painel da Liga</h2><p class="muted">${progressSummary()}</p><div class="quick-box"><div class="quick-item"><div class="muted">Status</div><div class="v">${statusText()}</div></div><div class="quick-item"><div class="muted">Jogos dos grupos</div><div class="v">${totalGroupGames()} / ${groupGameCount()}</div></div><div class="quick-item"><div class="muted">Mata-mata</div><div class="v">${totalFinalGames()} / 8</div></div></div><div class="hero-actions">${heroActionHtml()}<button class="secondary" onclick="tab='Atletas';render()">ATLETAS</button><button class="secondary" onclick="tab='Classificação';render()">CLASSIFICAÇÃO</button></div></section>${resumoRodada()}<section><details${dobra('fluxo')}><summary><h2 class="dobra-tit">Fluxo da competição</h2></summary><div class="grid-4" style="margin-top:10px"><div class="kpi"><div class="muted">1</div><div class="name">Cadastre</div><div class="muted">Confira os ${capacity()} inscritos</div></div><div class="kpi"><div class="muted">2</div><div class="name">Inicie e sorteie</div><div class="muted">Sorteio único com trava</div></div><div class="kpi"><div class="muted">3</div><div class="name">Lance os grupos</div><div class="muted">${groupGameCount()} jogos + desempates</div></div><div class="kpi"><div class="muted">4</div><div class="name">Feche a chave</div><div class="muted">Quartas, semi, final e 3º</div></div></div></details></section><section><details${dobra('inscritos')}><summary><h2 class="dobra-tit">Atletas inscritos (${inscritosOrdem().length})</h2>${resumoPagamentos()}</summary>${botaoCobranca()?`<div class="row" style="justify-content:flex-end;margin-top:8px">${botaoCobranca()}</div>`:''}${painelCobranca()}${PAG_MSG?`<p class="muted" role="status" style="margin-top:8px">${esc(PAG_MSG)}</p>`:''}${listaInscritosPainel()}</details></section>`+(L&&!L.temporada_id?blocoPremiacao(L.id,null):'');
+}
+// resumo dos pagamentos da lista oficial (isento conta como pago)
+function resumoPagamentos(){
+  if(!pagAtual())return '';
+  const st=inscritosOrdem().map(x=>pagDe(x.i)),pg=st.filter(x=>x==='pago').length,is=st.filter(x=>x==='isento').length,f=st.length-pg-is;
+  return ` <span class="pg-resumo"><span class="chip pg-ok">✅ ${pg+is} pago${pg+is===1?'':'s'}${is?` (${is} isento${is===1?'':'s'})`:''}</span> <span class="chip pg-falta">⏳ ${f} não pago${f===1?'':'s'}</span></span>`;
+}
+const fmtHoraSeg=iso=>new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function tagPagamento(p,i,sup){
+  if(!p)return '';
+  if(pode('financeiro_lancar'))return ' '+seletorPag(i,p,sup);
+  const t={pago:['pg-ok','Pago'],isento:['pg-isento','Isento'],pendente:['pg-falta','Falta pagamento']}[p];
+  return ` <span class="chip ${t[0]}">${t[1]}</span>`;
+}
+function linhaInscrito(x,rotulo,sup){
+  const p=sup?pagSup(x.i):pagDe(x.i),h=pagAtual()&&pagLiga.hora[chaveDe(x.i,sup)];
+  return `<div>${rotulo} • <span class="name">${esc(x.n)}</span>${tagPagamento(p,x.i,sup)}${h&&p!=='pendente'?` <span class="muted pg-hora" title="hora do pagamento">${fmtHoraSeg(h)}</span>`:''}</div>`;
+}
+function listaInscritosPainel(){
+  const ord=inscritosOrdem(),vagos=S.names.length-ord.length,su=suplentesOrdem(),draft=S.status==='draft';
+  let h=`<div class="list-card inscritos" style="margin-top:10px">${ord.map((x,k)=>linhaInscrito(x,String(k+1).padStart(2,'0'),false)).join('')}${Array.from({length:vagos},(_,k)=>`<div>${String(ord.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')}</div>`;
+  if(!draft&&!su.length)return h;
+  h+=`<h3 style="margin-top:12px">Suplentes (${su.length}/${SUP_MAX})</h3><div class="list-card inscritos" style="margin-top:6px">${su.map((x,k)=>linhaInscrito(x,'S'+(k+1),true)).join('')}${draft?Array.from({length:SUP_MAX-su.length},(_,k)=>`<div>S${su.length+k+1} • <span class="muted">(vago)</span></div>`).join(''):''}</div>`;
+  if(draft)h+=`<p class="muted" style="margin-top:6px">${vagos?'Quando a lista completar, quem':'Lista completa: quem'} você marcar na aba Atletas entra como suplente. Ao retirar alguém da lista, o 1º suplente sobe.</p>`;
+  return h;
 }
 // Premiação (rodada relâmpago ou temporada): valores por colocação + data prevista; fica "a pagar" no Finanças
 let PREM={chave:null,lista:[],carregando:false,erro:null,valores:{},extra:0,data:'',pedirData:false,msg:''};
@@ -2740,13 +2805,13 @@ async function premConfirmar(liga,temp){
 }
 // quem lança no financeiro marca o pagamento direto na lista de inscritos (grava no Finanças)
 let PAG_MSG='';
-function seletorPag(i,p){
+function seletorPag(i,p,sup){
   const cls={pago:'pg-ok',isento:'pg-isento',pendente:'pg-falta'}[p];
-  return `<select class="chip pg-sel ${cls}" aria-label="Pagamento de ${esc(S.names[i])}" onchange="marcarPagInscrito(${i},this.value)">${[['pendente','Falta pagamento'],['pago','Pago'],['isento','Isento']].map(([v,t])=>`<option value="${v}"${v===p?' selected':''}>${t}</option>`).join('')}</select>`;
+  return `<select class="chip pg-sel ${cls}" aria-label="Pagamento de ${esc(sup?sups()[i].nome:S.names[i])}" onchange="marcarPagInscrito(${i},this.value,${!!sup})">${[['pendente','Falta pagamento'],['pago','Pago'],['isento','Isento']].map(([v,t])=>`<option value="${v}"${v===p?' selected':''}>${t}</option>`).join('')}</select>`;
 }
-async function marcarPagInscrito(i,st){
+async function marcarPagInscrito(i,st,sup){
   if(!L||ocupado)return render();
-  const id=L.id,n=String(S.names[i]||'').trim(),ch=S.ids[i]||'nome:'+n.toLowerCase();
+  const a=sup?sups()[i]||{}:{nome:S.names[i],id:S.ids[i]},id=L.id,n=String(a.nome||'').trim(),ch=chavePag(n,a.id);
   ocupado=true;PAG_MSG='Salvando…';render();
   try{const {error}=await sb.rpc('fin_marcar_inscricao',{p_liga_id:id,p_chave:ch,p_status:st});if(error)throw error;
     PAG_MSG=`${n}: ${{pago:'pago',isento:'isento',pendente:'falta pagamento'}[st]} (salvo no Finanças).`}

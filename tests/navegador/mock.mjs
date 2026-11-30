@@ -54,6 +54,7 @@ export const MOCK = () => {
   const finPode = (a) => { if (!ehAdmin()) throw { message: 'acesso_negado' }; if (!(atual.dono || (atual.permissoes || []).includes(a))) throw { message: 'sem_permissao' }; };
   const finVal = (v) => { if (v == null || v < 0 || v > 100000000) throw { message: 'valor_invalido' }; };
   const finInscritos = (d) => { const vistos = new Set(), out = []; ((d && d.names) || []).forEach((n, i) => { n = (n || '').trim(); if (!n) return; const id = (d.ids && d.ids[i]) || null; const chave = id || 'nome:' + n.toLowerCase(); if (vistos.has(chave)) return; vistos.add(chave); out.push({ chave, nome: n, atleta_id: id, posicao: i + 1 }); }); return out; };
+  const finSuplentes = (d) => { const vistos = new Set(), out = []; ((d && d.suplentes) || []).forEach((x, i) => { const n = ((x && x.nome) || '').trim(); if (!n) return; const id = x.id || null, chave = id || 'nome:' + n.toLowerCase(); if (vistos.has(chave)) return; vistos.add(chave); out.push({ chave, nome: n, atleta_id: id, posicao: i + 1 }); }); return out; };
   const finValorRodada = (lid) => { const r = fin.rodadas[lid], l = db.ligas[lid]; if (r && r.inscricao_centavos != null) return r.inscricao_centavos; if (l && l.temporada_id && fin.temporadas[l.temporada_id] != null) return fin.temporadas[l.temporada_id]; return fin.config.inscricao_relampago_centavos; };
   const pendRodada = (lid) => finInscritos((db.ligas[lid] || {}).dados).filter((i) => !fin.inscricoes[lid + '|' + i.chave]).map((i) => {
     const a = Object.values(db.acessos).find((x) => i.atleta_id && x.atleta_id === i.atleta_id && x.status === 'aprovado');
@@ -161,8 +162,12 @@ export const MOCK = () => {
     situacao_pagamentos(p) {
       if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
       const l = db.ligas[p.p_liga_id];
-      if (!l || (l.excluida_em && !ehAdmin()) || !fin.rodadas[l.id]) return { cobranca: false, inscritos: [] };
-      return { cobranca: true, inscritos: finInscritos(l.dados).map((i) => ({ posicao: i.posicao, nome: i.nome, status: (fin.inscricoes[l.id + '|' + i.chave] || {}).status || 'pendente' })) };
+      if (!l || (l.excluida_em && !ehAdmin()) || !fin.rodadas[l.id]) return { cobranca: false, inscritos: [], suplentes: [] };
+      const ins = finInscritos(l.dados), sup = finSuplentes(l.dados), chs = new Set([...ins, ...sup].map((x) => x.chave));
+      const ord = Object.values(fin.inscricoes).filter((f) => f.liga_id === l.id && chs.has(f.chave)).sort((a, b) => (a.pago_hora || '').localeCompare(b.pago_hora || '') || a.chave.localeCompare(b.chave)).map((f) => f.chave);
+      const item = (i) => { const f = fin.inscricoes[l.id + '|' + i.chave], o = { posicao: i.posicao, chave: i.chave, nome: i.nome, status: (f || {}).status || 'pendente' };
+        if (f) { o.ordem = ord.indexOf(i.chave) + 1; if (ehAdmin() && f.pago_hora) o.hora = f.pago_hora; } return o; };
+      return { cobranca: true, inscritos: ins.map(item), suplentes: sup.map(item) };
     },
     // regulamento da temporada e backup (mesmo formato da migration 20261129000007)
     salvar_regulamento(p) {
@@ -288,9 +293,10 @@ export const MOCK = () => {
       finPode('financeiro_lancar'); if (!fin.rodadas[p.p_liga_id]) throw { message: 'rodada_sem_cobranca' };
       const k = p.p_liga_id + '|' + p.p_chave;
       if (p.p_status === 'pendente') { delete fin.inscricoes[k]; return { ok: true }; }
-      const i = finInscritos((db.ligas[p.p_liga_id] || {}).dados).find((x) => x.chave === p.p_chave) || fin.inscricoes[k]; if (!i) throw { message: 'atleta_nao_inscrito' };
+      const dl = (db.ligas[p.p_liga_id] || {}).dados, i = [...finInscritos(dl), ...finSuplentes(dl)].find((x) => x.chave === p.p_chave) || fin.inscricoes[k]; if (!i) throw { message: 'atleta_nao_inscrito' };
       const v = p.p_status === 'isento' ? 0 : p.p_valor_centavos ?? finValorRodada(p.p_liga_id); finVal(v);
-      fin.inscricoes[k] = { liga_id: p.p_liga_id, chave: p.p_chave, nome: i.nome, atleta_id: i.atleta_id, status: p.p_status, valor_centavos: v, pago_em: p.p_status === 'pago' ? p.p_pago_em || hojeIso() : null };
+      fin.inscricoes[k] = { liga_id: p.p_liga_id, chave: p.p_chave, nome: i.nome, atleta_id: i.atleta_id, status: p.p_status, valor_centavos: v, pago_em: p.p_status === 'pago' ? p.p_pago_em || hojeIso() : null,
+        pago_hora: (fin.inscricoes[k] || {}).pago_hora || new Date(Date.now() + (finOrdem++)).toISOString() };
       return { ok: true, valor_centavos: v };
     },
     fin_lancar(p) {

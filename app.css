@@ -278,3 +278,19 @@ select.pg-sel option{background:#0f172a;color:#e5e7eb}
 .notif-item input{width:20px;height:20px;flex:none;margin:0;padding:0}
 .cobranca{margin:10px 0;padding:12px;border:1px solid #334155;border-radius:12px;background:rgba(148,163,184,.05)}
 .notif-item.sem-aviso{opacity:.55}
+/* tela inicial: linhas compactas de ligas e temporadas */
+.linhas{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.linha-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(9,18,32,.6);border:1px solid rgba(255,255,255,.09)}
+.linha-item>.chip{flex:none}
+button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:none;border:0;box-shadow:none;padding:2px 0;color:var(--text);font-weight:400}
+.linha-tit{font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linha-abrir .muted,.linha-abrir .warn{font-size:13px}
+.linha-mais{position:relative;flex:none}
+.linha-mais>summary{list-style:none;cursor:pointer;padding:4px 10px;font-weight:700;font-size:18px;line-height:1;border-radius:8px;border:1px solid #364152}
+.linha-mais>summary::-webkit-details-marker{display:none}
+.linha-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.mais-linhas{margin-top:10px}
+.pg-resumo{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:4px;vertical-align:middle}
+.pg-resumo .chip{font-size:12px}
+.pg-hora{font-size:12px}
+.chip.at-sup{background:rgba(59,130,246,.18);border-color:rgba(96,165,250,.45)}

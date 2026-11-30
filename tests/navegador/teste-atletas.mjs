@@ -141,16 +141,21 @@ try {
   check('colar: 16 selecionados', sel.length === 16, JSON.stringify(sel.length));
   check('colar: todos com vínculo', sel.every((x) => x.id));
   check('colar: José inativo não entra', !sel.some((x) => x.nome === 'José Silva'));
-  check('colar: avisou quem não coube', dialogos.some((m) => m.includes('Não entraram: Extra Um')));
+  check('colar: quem não coube vira suplente', dialogos.some((m) => m.includes('1 entraram como suplentes')) && await ev(() => S.suplentes.length === 1 && S.suplentes[0].nome === 'Extra Um'));
   check('colar: Extra Um foi cadastrado', await ev(() => atletas.some((a) => a.nome === 'Extra Um')));
   check('salvo no servidor com ids', await ev(() => { const l = Object.values(__db.ligas)[0]; return l.dados.ids.filter(Boolean).length === 16 && l.dados.names.filter(Boolean).length === 16; }));
-  // retirar e incluir por checkbox
+  // retirar: o suplente sobe; sem suplente, a lista compacta; incluir por checkbox
+  const idExtra = await ev(() => atletas.find((a) => a.nome === 'Extra Um').id), idSai = await ev(() => S.ids[0]);
+  await ev(() => removerPosicao(0)); await espera(200);
+  check('retirar: 1º suplente sobe para o fim da lista', (await ev(() => selecionados().length)) === 16 && await ev((id) => S.ids[15] === id && !S.suplentes.length, idExtra));
+  const idSai2 = await ev(() => S.ids[0]);
   await ev(() => removerPosicao(0)); await espera(200);
   check('retirar compacta (15)', (await ev(() => selecionados().length)) === 15 && (await ev(() => S.names[15] === '' && S.ids[15] === null)));
-  const idExtra = await ev(() => atletas.find((a) => a.nome === 'Extra Um').id);
-  await page.click(`input[onchange="toggleAtleta('${idExtra}')"]`); await espera(300);
-  check('incluir pelo checkbox (16)', (await ev(() => selecionados().length)) === 16 && (await ev((id) => S.ids.includes(id), idExtra)));
-  check('lista cheia desabilita os demais', await ev(() => [...document.querySelectorAll('.sel-item input')].filter((i) => !i.checked).every((i) => i.disabled)));
+  await page.click(`input[onchange="toggleAtleta('${idSai2}')"]`); await espera(300);
+  check('incluir pelo checkbox (16)', (await ev(() => selecionados().length)) === 16 && (await ev((id) => S.ids.includes(id), idSai2)));
+  await page.click(`input[onchange="toggleAtleta('${idSai}')"]`); await espera(300);
+  check('lista cheia: marcar entra como suplente', await ev((id) => S.suplentes.length === 1 && S.suplentes[0].id === id && !S.ids.includes(id), idSai) && (await txt()).includes('Suplentes: 1 / 4'));
+  check('suplente salvo no servidor', await ev((id) => Object.values(__db.ligas)[0].dados.suplentes[0].id === id, idSai));
   // busca na seleção mantém foco
   await page.click('#selBusca'); await page.type('#selBusca', 'atleta b');
   check('busca filtra e mantém foco', (await ev(() => document.querySelectorAll('.sel-item').length)) === 1 && (await ev(() => document.activeElement.id)) === 'selBusca');
