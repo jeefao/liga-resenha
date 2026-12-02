@@ -63,6 +63,7 @@ try {
   let t = await txt();
   check('pedido aparece em Aguardando', t.includes('Aguardando aprovação (1)') && t.includes('Pediu senha nova em'), t.slice(0, 500));
   check('senha pedida não aparece na tela', !t.includes('nova123'));
+  check('aviso para confirmar com o atleta antes de aprovar', t.includes('Confirme com o atleta'));
   await page.screenshot({ path: SAIDA + '/senha-aprovar.png', fullPage: true });
   await ev(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Aprovar senha nova').click()); await espera(400);
   check('aprovado: senha nova vale', (await ev(() => __db.contas['bia@teste.local'].senha)) === 'nova123' && !(await ev(() => __db.pedidosSenha['u-bia'])));
@@ -72,6 +73,11 @@ try {
   await ev(() => { __db.pedidosSenha['u-bia'] = { senha: 'outra12', criado_em: new Date().toISOString() }; }); await ev(() => carregarAcessos()); await espera(300);
   await ev(() => responderSenha('u-bia', false)); await espera(400);
   check('recusado: senha não muda', (await ev(() => __db.contas['bia@teste.local'].senha)) === 'nova123' && !(await ev(() => __db.pedidosSenha['u-bia'])));
+  // pedido vencido (mais de 24 horas): sem botão de aprovar
+  await ev(() => { __db.pedidosSenha['u-bia'] = { senha: 'velha12', criado_em: new Date(Date.now() - 25 * 36e5).toISOString() }; }); await ev(() => carregarAcessos()); await espera(300);
+  t = await txt();
+  check('pedido vencido: avisa e não oferece aprovar', t.includes('Pedido vencido') && !(await ev(() => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Aprovar senha nova'))));
+  await ev(() => responderSenha('u-bia', false)); await espera(400);
   const contas = await ev(() => JSON.stringify(__db.contas));
 
   // atleta entra com a senha nova

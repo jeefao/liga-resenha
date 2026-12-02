@@ -63,6 +63,13 @@ try {
   check('consulta: Painel com atletas e "Como funciona"', t.includes('Atletas confirmados') && t.includes('Atleta 16') && t.includes('Como funciona esta rodada') && !t.includes('Grupos ainda não sorteados'));
   await ev(() => abrirEtapaPublica('pr')); await espera(300);
   check('consulta sem sorteio: abre no Painel', (await ev(() => tab)) === 'Painel' && (await txt()).includes('Grupos ainda não sorteados'));
+  // sair da conta: com alteração não salva, não sai; depois apaga as cópias do aparelho
+  await ev(() => { localStorage.setItem('lr6:liga:xx', JSON.stringify({ pendente: true })); localStorage.setItem('lr6:atletas', '{"lista":[1]}'); localStorage.setItem('lr6:avisos-dispensado', 'true'); });
+  dialogos.length = 0; await ev(() => sair()); await espera(300);
+  check('sair com alteração não salva: avisa e continua na conta', dialogos.some((m) => m.includes('ainda não salvas')) && (await ev(() => !!usuario)));
+  await ev(() => localStorage.removeItem('lr6:liga:xx')); await ev(() => sair()); await espera(400);
+  check('sair: apaga as cópias guardadas, mantém só a preferência dos avisos', await ev(() => Object.keys(localStorage).filter((k) => k.startsWith('lr6:')).join() === 'lr6:avisos-dispensado' && !usuario && !atletas.length));
+  check('CSP: página tem a regra de segurança', await ev(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]')));
   check('sem erros de script', !erros.length, erros.join(' | '));
 } catch (e) { falhas.push('erro: ' + e.message); }
 finally { await browser.close(); srv.close(); }

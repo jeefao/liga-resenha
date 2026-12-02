@@ -1,4 +1,4 @@
-const APP_VERSION='7.20.0';
+const APP_VERSION='7.20.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -129,6 +129,7 @@ function traduzErro(e){
   if(/escolha_o_atleta/.test(m))return 'escolha o atleta do cadastro antes de aprovar';
   if(/muitos_pedidos/.test(m))return 'há muitos pedidos esperando; tente mais tarde ou fale com o administrador';
   if(/email_invalido/.test(m))return 'e-mail inválido';
+  if(/pedido_vencido/.test(m))return 'este pedido passou de 24 horas e venceu; recuse e peça para a pessoa pedir de novo';
   if(/pedido_nao_encontrado/.test(m))return 'este pedido não existe mais (atualize a lista)';
   if(/pedir_nova_senha|responder_pedido_senha/.test(m)&&/not find|PGRST202|does not exist/.test(m))return 'o pedido de senha nova ainda não foi instalado no servidor';
   if(/senha_curta/.test(m))return 'a senha precisa ter pelo menos 6 caracteres';
@@ -352,9 +353,16 @@ function voltarInicio(forcar=false){
 }
 
 /* ---------- Login ---------- */
+// ao sair: apaga deste aparelho as cópias guardadas dos dados da liga (fica só a preferência dos avisos)
+function limparCopiasLocais(){
+  try{Object.keys(localStorage).filter(k=>k.startsWith('lr6:')&&k!=='lr6:avisos-dispensado').forEach(k=>localStorage.removeItem(k))}catch{}
+  lista=[];lixeira=[];atletas=[];temporadas=[];
+}
 async function sair(){
-  if(!confirm('Sair da conta neste aparelho?'))return;
-  await sb.auth.signOut();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
+  let pend=fila.pendente;try{pend=pend||Object.keys(localStorage).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
+  if(pend){alert('Há alterações ainda não salvas no servidor neste aparelho. Conecte-se à internet e espere aparecer "Salvo no servidor" antes de sair.');return}
+  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho.'))return;
+  await sb.auth.signOut();limparCopiasLocais();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 
 /* ---------- Permissões dos administradores ---------- */
@@ -475,8 +483,10 @@ async function pedirAcesso(ev){
   catch(e){$('loginMsg').textContent='Pedido não enviado: '+traduzErro(e);btn.disabled=false}
 }
 async function sairConsulta(){
-  if(!confirm('Sair da conta neste aparelho?'))return;
-  await sb.auth.signOut();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
+  let pend=fila.pendente;try{pend=pend||Object.keys(localStorage).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
+  if(pend){alert('Há alterações ainda não salvas no servidor neste aparelho. Conecte-se à internet e espere aparecer "Salvo no servidor" antes de sair.');return}
+  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho.'))return;
+  await sb.auth.signOut();limparCopiasLocais();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 function renderAcesso(){
   const topo=`<section><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2>Liga Resenha</h2>${botaoInstalar('padding:6px 10px')}</div>`;
@@ -519,6 +529,7 @@ async function carregarAcessos(){
   catch(e){acessosInfo={erro:traduzErro(e)}}
   if(view==='usuarios'||view==='inicio')render();
 }
+const pedidoVencido=a=>!!a.pedido_senha_em&&Date.now()-new Date(a.pedido_senha_em).getTime()>864e5;
 const precisaAtencao=a=>a.status==='pendente'||!!a.pedido_senha_em;
 const pendentesAprovacao=()=>acessos.filter(precisaAtencao).length;
 async function responderSenha(uid,aprovar){
@@ -787,7 +798,7 @@ function cartaoAcesso(a){
   return `<div class="liga-card conta"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">
     <div style="min-width:0"><h3>${esc(nomeConta(a))}</h3><p class="muted">Último acesso: ${a.ultimo_acesso?fmtDataHora(a.ultimo_acesso):'nunca'}</p></div>
     <span class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${tagsAcesso(a)}</span></div>
-   ${a.pedido_senha_em?`<div class="tie-card tie-pending" style="margin-top:8px;padding:10px;border-radius:10px"><b>🔑 Pediu senha nova em ${fmtDataHora(a.pedido_senha_em)}</b><div class="panel-actions">${b('Aprovar senha nova',`responderSenha('${u}',true)`,'')}${b('Recusar',`responderSenha('${u}',false)`)}</div></div>`:''}
+   ${a.pedido_senha_em?`<div class="tie-card tie-pending" style="margin-top:8px;padding:10px;border-radius:10px"><b>🔑 Pediu senha nova em ${fmtDataHora(a.pedido_senha_em)}</b>${pedidoVencido(a)?'<p class="muted" style="margin-top:6px">Pedido vencido (mais de 24 horas). Recuse e peça para a pessoa pedir de novo.</p>':'<p class="warn" style="margin-top:6px">Qualquer pessoa pode pedir senha nova para um e-mail. Confirme com o atleta (WhatsApp ou pessoalmente) antes de aprovar.</p>'}<div class="panel-actions">${pedidoVencido(a)?'':b('Aprovar senha nova',`responderSenha('${u}',true)`,'')}${b('Recusar',`responderSenha('${u}',false)`)}</div></div>`:''}
    ${aberto?editar:''}<div class="panel-actions">${acoes}${a.status==='pendente'?'':b(aberto?'✏️ Fechar':'✏️ Editar',`EDIT_ABERTOS[EDIT_ABERTOS.has('${u}')?'delete':'add']('${u}');render()`)}${b('Trocar senha',`trocarSenhaAcesso('${u}')`)}${b('🗑 Excluir conta',`excluirAcesso('${u}')`,'ghost')}</div></div>`;
 }
 // fica fechado ao entrar em Usuários; só abre quando o dono toca (e continua aberto enquanto ele mexe)

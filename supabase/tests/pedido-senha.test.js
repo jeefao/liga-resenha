@@ -28,6 +28,19 @@ describe('pedido de nova senha', () => {
     await expect(dono('select public.responder_pedido_senha($1, true) as r', [SUB])).rejects.toThrow(/pedido_nao_encontrado/);
   });
 
+  it('pedido com mais de 24 horas vence: não pode ser aprovado, só recusado, e sai da fila no próximo pedido', async () => {
+    await como('authenticated', SUB, () => db.query(`select public.solicitar_acesso('Atleta Teste')`));
+    await como('authenticated', OUTRO, () => db.query(`select public.solicitar_acesso('Outro Teste')`));
+    await anon(`select public.pedir_nova_senha('sub@teste.local', 'nova123') as r`);
+    await db.query(`update public.pedidos_senha set criado_em = now() - interval '25 hours'`);
+    await expect(dono('select public.responder_pedido_senha($1, true) as r', [SUB])).rejects.toThrow(/pedido_vencido/);
+    expect(await senhaDe(SUB)).toBeNull();
+    await anon(`select public.pedir_nova_senha('outro@teste.local', 'outra123') as r`);
+    expect((await db.query('select user_id from public.pedidos_senha')).rows.map((x) => x.user_id)).toEqual([OUTRO]);
+    await dono('select public.responder_pedido_senha($1, true) as r', [OUTRO]);
+    expect(await senhaDe(OUTRO)).toBe('hash(outra123)');
+  });
+
   it('não revela contas: e-mail desconhecido e conta do dono respondem igual e não criam pedido', async () => {
     expect(await anon(`select public.pedir_nova_senha('ninguem@teste.local', 'nova123') as r`)).toEqual({ ok: true });
     expect(await anon(`select public.pedir_nova_senha('admin@teste.local', 'nova123') as r`)).toEqual({ ok: true });
