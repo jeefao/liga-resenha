@@ -1,4 +1,4 @@
-const APP_VERSION='7.19.0';
+const APP_VERSION='7.20.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1401,6 +1401,21 @@ async function criarTemporada(){
 }
 
 /* Tela da temporada */
+function editarDadosTemporada(){
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box" role="dialog" aria-label="Editar temporada"><h2>Editar temporada</h2>
+   <form class="form-grid" style="margin-top:12px" onsubmit="salvarDadosTemporada(event)"><label>Nome<input id="edNome" maxlength="120" required value="${esc(T.nome)}"></label><label>Início<input id="edData" type="date" value="${esc(T.inicio||'')}"></label>
+   <p id="edMsg" class="muted" role="status"></p><div class="row" style="justify-content:flex-end"><button type="button" class="secondary" onclick="fecharModal()">Cancelar</button><button id="edSalvar">Salvar</button></div></form></div></div>`;
+  $('edNome').focus();
+}
+async function salvarDadosTemporada(e){
+  e.preventDefault();
+  const nome=$('edNome').value.trim().replace(/\s+/g,' '),inicio=$('edData').value||null;
+  if(!nome)return;
+  if(nome===T.nome&&inicio===(T.inicio||null)){fecharModal();return}
+  $('edSalvar').disabled=true;$('edMsg').textContent='Salvando…';
+  const ok=await salvarTemporada({p_nome:nome,p_inicio:inicio},'Dados da temporada: '+nome+(inicio?' • início '+fmtData(inicio):''));
+  fecharModal();if(ok)render();
+}
 function renderTemporadaCabecalho(){
   const R=regrasCompletas(T.regras),criadas=TE.filter(l=>!l.excluida_em).length,enc=TE.filter(l=>!l.excluida_em&&ligaEncerrada(l)).length;
   let acoes='';
@@ -1408,7 +1423,7 @@ function renderTemporadaCabecalho(){
   else if(T.status==='encerrada')acoes=`<button class="secondary" onclick="mudarStatusTemporada('andamento')">Reabrir</button><button class="secondary" onclick="mudarStatusTemporada('arquivada')">Arquivar</button>`;
   else acoes=`<button class="secondary" onclick="mudarStatusTemporada('encerrada')">Desarquivar</button><button class="danger" onclick="apagarTemporada()">🗑 Apagar de vez</button>`;
   return `<section class="header-card"><button class="ghost" onclick="sairDaTemporada()">← Início</button>
-   <h2 style="margin:12px 0 2px">${esc(T.nome)}</h2>
+   <div class="topo-tit"><h2>${esc(T.nome)}</h2>${pode('temporadas')?'<button class="ghost lapis" aria-label="Editar nome e início" title="Editar nome e início" onclick="editarDadosTemporada()">✏️</button>':''}</div>
    <p class="muted">${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${enc} etapa(s) encerrada(s) • ${criadas} de ${R.etapas} criadas • <span class="chip st-${T.status==='andamento'?'andamento':T.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[T.status]||esc(T.status)}</span></p>
    ${tInfo.origem==='cache'?`<p class="warn" style="margin-top:6px">Sem conexão: mostrando a cópia guardada em ${fmtDataHora(tInfo.em)}.</p>`:''}
    <div class="panel-actions">${acoes}</div>
@@ -1628,15 +1643,15 @@ function renderEtapasPublicas(){
 function renderRelampagosPublicas(){
   return `<section><h2>Ligas relâmpago</h2><p class="muted">Fora do ranking das temporadas.</p>${PUB.relampagos.length?porProximidade(PUB.relampagos).map(l=>cartaoLigaPublica(l,'Relâmpago')).join(''):'<p class="muted" style="margin-top:10px">Nenhuma liga relâmpago no momento.</p>'}</section>`;
 }
-const pubTabs=['Grupos','Jogos','Classificação','Chave'];
+const pubTabs=['Painel','Grupos','Jogos','Classificação','Chave'];
 function abrirEtapaPublica(id,daRodada=false){
   const l=PUB.etapas.find(x=>x.id===id)||PUB.relampagos.find(x=>x.id===id);if(!l)return;
   if(!daRodada)pOrigem={view,pSec,pTab,tid:T&&T.id};
   let d;try{d=validarDados(l.dados)}catch{return alert('Não foi possível abrir esta liga.')}
   const R=l.temporada_id&&usarTemporada(l.temporada_id)?regrasCompletas(T.regras):null;
   S=d;L={...l};CONFRONTO_DIRETO=!!(R&&R.confronto_direto);ESPECIAL=ehEspecial(R?L:null,R,S);
-  tab=S.drawn?'Jogos':'Grupos';view='publica-etapa';render();window.scrollTo(0,0);
-  if(!S.drawn)carregarPagLiga(l.id);
+  tab=S.drawn?'Jogos':'Painel';view='publica-etapa';render();window.scrollTo(0,0);
+  carregarPagLiga(l.id);
   if(!l.temporada_id)carregarPremPub(l.id);
 }
 function voltarConsulta(){
@@ -1645,7 +1660,8 @@ function voltarConsulta(){
   else{pSec=v==='publica-temporada'?'temporadas':o&&o.view==='publica'?o.pSec:'inicio';view='publica';T=null;TE=[]}
   render();window.scrollTo(0,0);
 }
-function renderEtapaPublica(){return resumoRodada()+premiacaoPublica()+renderEtapaPublicaConteudo()}
+function renderEtapaPublica(){return !S.drawn||tab==='Painel'?atletasPublicos()+premiacaoPublica()+resumoRodada():renderEtapaPublicaConteudo()}
+const ehPublica=()=>view==='publica-etapa';
 // premiação da rodada relâmpago na consulta: só colocação e valor (o pagamento fica no Finanças)
 let PREM_PUB={id:null,lista:[]};
 async function carregarPremPub(id){
@@ -1655,11 +1671,13 @@ async function carregarPremPub(id){
 }
 function premiacaoPublica(){
   if(!L||L.temporada_id||PREM_PUB.id!==L.id||!PREM_PUB.lista.length)return '';
-  return `<section><h2>🏆 Premiação da rodada</h2><div class="prem-lista">${PREM_PUB.lista.map(p=>`<div class="prem-linha"><b>${esc(p.descricao||PREM_ROD[p.colocacao]||p.colocacao+'º lugar')}</b><span>${reais(p.valor_centavos)}</span></div>`).join('')}</div><p class="muted" style="margin-top:8px">Valor por dupla.</p></section>`;
+  return `<section><details${dobra('premiopub')}><summary><h2 class="dobra-tit">🏆 Premiação da rodada</h2></summary><div class="prem-lista" style="margin-top:10px">${PREM_PUB.lista.map(p=>`<div class="prem-linha"><b>${esc(p.descricao||PREM_ROD[p.colocacao]||p.colocacao+'º lugar')}</b><span>${reais(p.valor_centavos)}</span></div>`).join('')}</div><p class="muted" style="margin-top:8px">Valor por dupla.</p></details></section>`;
+}
+function atletasPublicos(){
+  {const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']},li=(n,st)=>{const p=PAG[st];return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`};
+    return `<section><h2>Atletas confirmados</h2>${S.drawn?'':'<p class="muted">Grupos ainda não sorteados.</p>'}<ol class="lista-insc" style="margin-top:8px">${inscritosOrdem().map(({n,i})=>li(n,pagDe(i))).join('')}</ol>${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i))).join('')}</ol>`:''}</section>`}
 }
 function renderEtapaPublicaConteudo(){
-  if(!S.drawn){const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']},li=(n,st)=>{const p=PAG[st];return `<li><span>${esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`};
-    return `<section><h2>Atletas confirmados</h2><p class="muted">Grupos ainda não sorteados.</p><ol class="lista-insc" style="margin-top:8px">${inscritosOrdem().map(({n,i})=>li(n,pagDe(i))).join('')}</ol>${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i))).join('')}</ol>`:''}</section>`}
   if(tab==='Grupos')return renderGroups();
   if(tab==='Jogos')return renderGroupGames();
   if(tab==='Classificação')return renderClassification();
@@ -2577,7 +2595,7 @@ function listsGeneral(){let r=groupIndexes().map(rank);return [0,1,2,3].map(k=>s
 function tieUI(scope,list,limit=list.length){
   return blocks(list).filter(b=>b.length>1&&list.indexOf(b[0])<limit).map(b=>{
     let o=order(scope,b),left=b.filter(x=>!o.includes(x.i)),done=left.length<=1,k=key(scope,b);
-    return `<section class="tie-card ${done?'tie-done':'tie-pending'}"><b>${done?'Desempate resolvido':'EMPATE — precisa resolver'}</b><p style="margin-top:8px">${b.map(x=>name(x.i)).join(' • ')}</p>${o.length?'<p class="muted" style="margin-top:8px">Ordem definida: '+o.map(i=>esc(rawName(i))).join(' → ')+'</p>':''}${done?'<p style="margin-top:8px">Ordem final: '+[...o,...left.map(x=>x.i)].map(i=>esc(rawName(i))).join(' → ')+'</p>':`<p class="muted" style="margin-top:8px">Selecione quem venceu ${left.length===2?'o desempate':'a próxima posição do desempate'}:</p><div class="row" style="margin-top:6px">${left.map(x=>`<button onclick="chooseTie('${k}',${x.i})" ${S.status!=='drawn'?'disabled':''}>${name(x.i)} venceu</button>`).join('')}</div>`}${o.length&&S.status==='drawn'?`<div class="row" style="margin-top:10px"><button class="secondary" onclick="resetTie('${k}')">Refazer desempate</button></div>`:''}</section>`
+    return `<section class="tie-card ${done?'tie-done':'tie-pending'}"><b>${done?'Desempate resolvido':ehPublica()?'Empate':'EMPATE — precisa resolver'}</b><p style="margin-top:8px">${b.map(x=>name(x.i)).join(' • ')}</p>${o.length?'<p class="muted" style="margin-top:8px">Ordem definida: '+o.map(i=>esc(rawName(i))).join(' → ')+'</p>':''}${done?'<p style="margin-top:8px">Ordem final: '+[...o,...left.map(x=>x.i)].map(i=>esc(rawName(i))).join(' → ')+'</p>':ehPublica()?'<p class="muted" style="margin-top:8px">Aguardando a definição do desempate.</p>':`<p class="muted" style="margin-top:8px">Selecione quem venceu ${left.length===2?'o desempate':'a próxima posição do desempate'}:</p><div class="row" style="margin-top:6px">${left.map(x=>`<button onclick="chooseTie('${k}',${x.i})" ${S.status!=='drawn'?'disabled':''}>${name(x.i)} venceu</button>`).join('')}</div>`}${o.length&&S.status==='drawn'&&!ehPublica()?`<div class="row" style="margin-top:10px"><button class="secondary" onclick="resetTie('${k}')">Refazer desempate</button></div>`:''}</section>`
   }).join('')
 }
 function escopoTexto(k){return k.startsWith('g')?'Grupo '+'ABCDEFGH'[+k.slice(1,k.indexOf(':'))]:'Ranking dos '+(+k.slice(1,k.indexOf(':'))+1)+'º colocados'}
@@ -2886,7 +2904,7 @@ async function marcarPagInscrito(i,st,sup){
   await carregarPagLiga(id);if(L&&L.id===id)render();
 }
 function renderGroups(){
-  let h=`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p></section>`;
+  let h=ehPublica()?'':`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p></section>`;
   if(!S.drawn)return h;
   for(let g=0;g<groupIndexes().length;g++)h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3><div class="group-list" style="margin-top:8px">${group(g).map((i,pos)=>`<div>${pos+1}. <span class="name">${name(i)}</span></div>`).join('')}</div></section>`;
   return h;
@@ -2900,13 +2918,13 @@ function avisosSubGrupo(g){
 }
 function renderGroupGames(){
   if(!S.drawn)return `<section><h2>Jogos</h2><p class="muted">Realize o sorteio na aba Grupos antes de lançar os placares.</p><div class="panel-actions"><button onclick="tab='Grupos';render()">Ir para grupos</button></div></section>`;
-  let h=`<section><h2>Jogos de grupos</h2><p class="muted">${totalGroupGames()}/${groupGameCount()} jogos concluídos. Informe dois placares inteiros diferentes. Não existe empate no jogo.</p><div class="panel-actions"><button class="secondary" onclick="abrirImagemJogos('grupos')">🖼 Imagem / 🖨 Imprimir</button></div></section>`;
+  let h=ehPublica()?'':`<section><h2>Jogos de grupos</h2><p class="muted">${totalGroupGames()}/${groupGameCount()} jogos concluídos. Informe dois placares inteiros diferentes. Não existe empate no jogo.</p><div class="panel-actions"><button class="secondary" onclick="abrirImagemJogos('grupos')">🖼 Imagem / 🖨 Imprimir</button></div></section>`;
   for(let g=0;g<groupIndexes().length;g++)h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3>${avisosSubGrupo(g)}<div class="round-stack" style="margin-top:10px">${games(g).map((m,i)=>scorecard(m,'scores','') ).join('')}</div></section>`;
   return h;
 }
 function renderClassification(){
   if(!S.drawn)return `<section><h2>Classificação</h2><p class="muted">Realize o sorteio na aba Grupos para ver a classificação.</p><div class="panel-actions"><button onclick="tab='Grupos';render()">Ir para grupos</button></div></section>`;
-  let h=`<section><h2>Classificação individual</h2><p class="muted">V = vitórias • SG = saldo de games • GP = games pró.${CONFRONTO_DIRETO?' Etapa de temporada: o 4º critério é o confronto direto (saldo de games nos jogos entre os empatados).':''} Quando houver empate absoluto, os atletas ficam destacados para você definir o desempate manualmente.</p></section>`;
+  let h=`<section><h2>Classificação individual</h2><p class="muted">V = vitórias • SG = saldo de games • GP = games pró.${CONFRONTO_DIRETO?' Etapa de temporada: o 4º critério é o confronto direto (saldo de games nos jogos entre os empatados).':''}${ehPublica()?'':' Quando houver empate absoluto, os atletas ficam destacados para você definir o desempate manualmente.'}</p></section>`;
   for(let g=0;g<groupIndexes().length;g++){
     let r=rank(g);
     h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3><table><tr><th>Atleta</th><th>J</th><th>V</th><th>SG</th><th>GP</th></tr>${r.map((x,i)=>`<tr${groupDone(g)?tieRow('g'+g,r,x):''}><td>${i+1}. ${name(x.i)}</td><td>${x.j}</td><td>${x.w}</td><td>${x.s}</td><td>${x.f}</td></tr>`).join('')}${linhasGrupo(g,lesionadosDoGrupo(g)).map(x=>`<tr class="muted"><td>🚑 ${name(x.i)} <small>(lesionado — não classifica)</small></td><td>${x.j}</td><td>${x.w}</td><td>${x.s}</td><td>${x.f}</td></tr>`).join('')}</table>${groupDone(g)?tieUI('g'+g,r):'<p class="muted" style="margin-top:10px">Aguardando os 3 jogos deste grupo.</p>'}</section>`;
@@ -3086,9 +3104,9 @@ function renderBracket(c){
  const ph={q1:[dupla(oq[0][0]),dupla(oq[0][1])],q2:[dupla(oq[1][0]),dupla(oq[1][1])],q3:[dupla(oq[2][0]),dupla(oq[2][1])],q4:[dupla(oq[3][0]),dupla(oq[3][1])],
    s1:ESPECIAL?[sorteio+'Q1 e Q2','']:['Vencedor Q1','Vencedor Q2'],s2:ESPECIAL?[sorteio+'Q3 e Q4','']:['Vencedor Q3','Vencedor Q4'],
    f:ESPECIAL?[sorteio+'S1 e S2','']:['Vencedor S1','Vencedor S2'],t:ESPECIAL?['Sorteio entre os perdedores de S1 e S2','']:['Perdedor S1','Perdedor S2']};
- const box=(m,id,label)=>`<div class="br-match"><div class="br-label">${label}</div>${m?[m.a,m.b].map((p,k)=>`<div class="br-team ${valid(S.finals[m.id])&&S.finals[m.id][k]>S.finals[m.id][1-k]?'br-win':''}"><span>${p.map(name).join('<br>')}</span><strong>${valid(S.finals[m.id])&&(S.wo||{})[m.id]===k?'W.O.':S.finals[m.id]?.[k]??'–'}</strong></div>`).join(''):ph[id].map(x=>`<div class="br-team br-empty">${x}</div>`).join('')}</div>`;
+ const pv=!!(c&&c.previa),box=(m,id,label)=>`<div class="br-match"><div class="br-label">${label}</div>${m?[m.a,m.b].map((p,k)=>`<div class="br-team ${!pv&&valid(S.finals[m.id])&&S.finals[m.id][k]>S.finals[m.id][1-k]?'br-win':''}"><span>${p.map(pv?nomePrevia:name).join('<br>')}</span><strong>${pv?'–':valid(S.finals[m.id])&&(S.wo||{})[m.id]===k?'W.O.':S.finals[m.id]?.[k]??'–'}</strong></div>`).join(''):ph[id].map(x=>`<div class="br-team br-empty">${x}</div>`).join('')}</div>`;
  const no=(col,lin,html)=>`<div class="br-node" style="grid-column:${col};grid-row:${lin}">${html}</div>`;
- return `<section><h2>Chave da competição</h2><p class="muted">${c?'':'A chave é preenchida quando terminarem os jogos dos grupos. '}No celular, deslize para os lados.${emConsulta()?'':' Os placares são lançados na aba Mata-mata.'}</p>${emConsulta()?'':`<div class="panel-actions"><button onclick="tab='Mata-mata';render()">Lançar placares</button>${c?`<button class="secondary" onclick="abrirImagemJogos('chave')">🖼 Imagem / 🖨 Imprimir chave</button>`:''}</div>`}</section>
+ return `<section><h2>${pv?'Prévia da chave':'Chave da competição'}</h2><p class="muted">${pv?'Com a classificação de agora: muda conforme os placares dos grupos e os desempates. ':c?'':'A chave é preenchida quando terminarem os jogos dos grupos. '}No celular, deslize para os lados.${emConsulta()||pv?'':' Os placares são lançados na aba Mata-mata.'}</p>${emConsulta()||pv?'':`<div class="panel-actions"><button onclick="tab='Mata-mata';render()">Lançar placares</button>${c?`<button class="secondary" onclick="abrirImagemJogos('chave')">🖼 Imagem / 🖨 Imprimir chave</button>`:''}</div>`}</section>
  <div class="br-scroll"><div class="br-grid">
   <div class="br-head" style="grid-column:1">Quartas</div><div class="br-head" style="grid-column:2">Semifinal</div><div class="br-head" style="grid-column:3">Final</div><div class="br-head" style="grid-column:4">Semifinal</div><div class="br-head" style="grid-column:5">Quartas</div>
   <svg class="br-lines" viewBox="0 0 860 420" preserveAspectRatio="none"><path d="M148 105 H163 V210 H178 M148 315 H163 V210 M326 210 H341 V105 H356 M712 105 H697 V210 H682 M712 315 H697 V210 M534 210 H519 V105 H504"/></svg>
@@ -3097,7 +3115,7 @@ function renderBracket(c){
   ${no(3,'2/span 3',box(f,'f','🏆 Final'))}${no(3,'5/span 3',box(t,'t','🥉 3º lugar'))}
   ${no(4,'3/span 4',box(ss[1],'s2','Semi 2'))}
   ${no(5,'2/span 3',box(qs[2],'q3','Q3'))}${no(5,'5/span 3',box(qs[3],'q4','Q4'))}
- </div></div>`+renderPodio(c);
+ </div></div>`+(pv?'':renderPodio(c));
 }
 // pódio (abaixo da chave): as 3 duplas com o uniforme da liga (azul com a faixa dourada), medalha e raquete
 const POD_METAL={1:['#f6d36b','#b8860b','Campeões'],2:['#eef0f3','#8f98a6','2º lugar'],3:['#e09a62','#8a4b22','3º lugar']};
@@ -3172,6 +3190,19 @@ function renderPodio(c){
    <div class="podio-nomes">${nomes}</div></section>`;
 }
 // chave formada (com substituições e sorteios) ou null enquanto os grupos/desempates não permitem
+// prévia da chave com a classificação de agora; quem está em empate ainda sem definição aparece como "Definir empate"
+function chavePrevia(){
+  if(!S.drawn||!totalGroupGames())return null;
+  const lists=listsGeneral(),counts=FORMATS[capacity()].counts,ind=new Set(),aberto=(sc,l,b,lim)=>b.length>1&&l.indexOf(b[0])<lim&&order(sc,b).length<b.length-1;
+  groupIndexes().forEach(g=>{if(!groupDone(g))return;const r=rank(g);blocks(r).forEach(b=>{if(aberto('g'+g,r,b,r.length))b.forEach(x=>ind.add(x.i))})});
+  if(complete())lists.forEach((l,k)=>{if(counts[k])blocks(l).forEach(b=>{if(aberto('r'+k,l,b,counts[k]))b.forEach(x=>ind.add(x.i))})});
+  const q=lists.flatMap((l,k)=>l.slice(0,counts[k])).map(x=>x.i),fora=lists.flatMap((l,k)=>l.slice(counts[k])).map(x=>x.i);
+  while(q.length<16&&fora.length)q.push(fora.shift());
+  while(q.length<16)q.push(-2);
+  const v=q.slice(0,16).map(i=>ind.has(i)?-1:i),duos=Array.from({length:8},(_,i)=>v.slice(i*2,i*2+2));
+  return {qs:ordemQuartas().map((p,i)=>({id:'q'+(i+1),a:duos[p[0]],b:duos[p[1]]})),ss:[null,null],f:null,t:null,previa:true};
+}
+const nomePrevia=i=>i===-1?'<i class="warn">Definir empate</i>':i===-2?'<i class="muted">A definir</i>':name(i);
 function chavePronta(){
   if(!S.drawn||!complete()||groupPending())return null;
   const lists=listsGeneral(),counts=FORMATS[capacity()].counts;
@@ -3179,10 +3210,10 @@ function chavePronta(){
   const cg=classificadosGerais();return cg?chaveAtual(cg):null;
 }
 function renderKnockout(bracketOnly=false){
-  if(bracketOnly)return renderBracket(chavePronta());
+  if(bracketOnly)return renderBracket(chavePronta()||chavePrevia());
   let h=`<section><h2>Mata-mata</h2><p class="muted">A chave é liberada após os ${groupGameCount()} jogos e os desempates necessários.</p><p style="margin-top:8px"><b>Classificação:</b> ${formatRule()}</p></section>`;
-  if(!complete())return h+'<section><p class="tag">Conclua os '+groupGameCount()+' jogos dos grupos para liberar as quartas.</p><div class="panel-actions"><button onclick="tab=\'Jogos\';render()">Ir para jogos</button></div></section>';
-  if(groupPending())return h+'<section><p class="tag">Resolva primeiro os empates dentro dos grupos.</p><div class="panel-actions"><button onclick="tab=\'Classificação\';render()">Ir para classificação</button></div></section>';
+  if(!complete())return h+'<section><p class="tag">Conclua os '+groupGameCount()+' jogos dos grupos para liberar as quartas.</p><div class="panel-actions"><button onclick="tab=\'Jogos\';render()">Ir para jogos</button></div></section>'+renderBracket(chavePrevia());
+  if(groupPending())return h+'<section><p class="tag">Resolva primeiro os empates dentro dos grupos.</p><div class="panel-actions"><button onclick="tab=\'Classificação\';render()">Ir para classificação</button></div></section>'+renderBracket(chavePrevia());
   let lists=listsGeneral();
   let counts=FORMATS[capacity()].counts;
   let ties=lists.some((l,k)=>counts[k]>0&&pending('r'+k,l,counts[k]));
@@ -3190,7 +3221,7 @@ function renderKnockout(bracketOnly=false){
     let limit=counts[k];
     h+=`<section><h3>Ranking dos ${k+1}º colocados</h3><p class="muted">${limit} vagas para esta posição</p><table><tr><th>Atleta</th><th>V</th><th>SG</th><th>GP</th><th>Situação</th></tr>${lists[k].map((x,i)=>`<tr${tieRow('r'+k,lists[k],x,limit)}><td>${i+1}. ${name(x.i)}</td><td>${x.w}</td><td>${x.s}</td><td>${x.f}</td><td class="${i<limit?'ok':'muted'}">${i<limit?'Classificado':'Eliminado'}${pending('r'+k,lists[k],limit)?' (provisório)':''}</td></tr>`).join('')}</table>${tieUI('r'+k,lists[k],limit)}</section>`;
   }
-  if(ties)return h+'<section><p class="tag">Resolva os empates gerais necessários para formar as duplas.</p></section>';
+  if(ties)return h+'<section><p class="tag">Resolva os empates gerais necessários para formar as duplas.</p></section>'+renderBracket(chavePrevia());
   const cg=classificadosGerais();
   if(!cg)return h+'<section><p class="tag">Revise a classificação dos 16 atletas.</p></section>';
   let duos=cg.duos;
@@ -3206,15 +3237,42 @@ function renderKnockout(bracketOnly=false){
 function renderLifecycle(){
   const st=statusAtual();
   let acoes='';
-  if(st==='arquivada')acoes='<p class="muted">Liga arquivada (somente consulta). Desarquive em Minhas Ligas para corrigir.</p>';
+  if(st==='arquivada')acoes='';
   else if(S.status==='draft')acoes='<button onclick="startLeague()">INICIAR LIGA</button>';
   else if(S.status==='ended')acoes='<button class="secondary" onclick="corrigirResultados()">CORRIGIR RESULTADOS</button><button class="secondary" onclick="duplicarLiga(L.id)">DUPLICAR LIGA</button>';
   else acoes='<button class="secondary" onclick="endLeague()">ENCERRAR LIGA</button>';
   acoes+='<button class="secondary" onclick="abrirWhatsApp()">📤 WHATSAPP</button>';
-  $('lifecycle').innerHTML=`<section class="header-card"><button class="ghost" onclick="voltarInicio()">${L.temporada_id&&!ehRestrito()?'← Temporada':ehRestrito()?'← Início':'← Minhas Ligas'}</button>
-   <h2 style="margin:12px 0 2px">${esc(L.nome)}</h2>
+  $('lifecycle').innerHTML=`<section class="header-card topo-liga"><div class="topo-linha"><button class="ghost" onclick="voltarInicio()">${L.temporada_id&&!ehRestrito()?'← Temporada':ehRestrito()?'← Início':'← Minhas Ligas'}</button><div class="row topo-acoes">${acoes}</div></div>
+   <div class="topo-tit"><h2>${esc(L.nome)}</h2>${pode('ligas')?'<button class="ghost lapis" aria-label="Editar nome e data" title="Editar nome e data" onclick="editarDadosLiga()">✏️</button>':''}</div>
    <p class="muted">${L.etapa_numero?'Etapa '+L.etapa_numero+' da temporada • ':''}${fmtData(L.data)} • ${capacity()} atletas • <span class="chip st-${st}">${STATUS_LABEL[st]}</span></p>
-   <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><div><div class="status-chip">${statusText()}</div><p class="muted" style="margin-top:8px">${progressSummary()}</p></div><div class="row">${acoes}</div></div></section>`;
+   ${st==='arquivada'?'<p class="muted" style="margin-top:6px">Liga arquivada (somente consulta). Desarquive em Minhas Ligas para corrigir.</p>':''}</section>`;
+}
+// lápis: corrige nome e data da liga (grava direto no servidor; só fecha depois da resposta)
+function editarDadosLiga(){
+  if(fila.pendente||enviando){alert('Aguarde salvar as últimas alterações e tente de novo.');return}
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box" role="dialog" aria-label="Editar liga"><h2>Editar liga</h2>
+   <form class="form-grid" style="margin-top:12px" onsubmit="salvarDadosLiga(event)"><label>Nome<input id="edNome" maxlength="120" required value="${esc(L.nome)}"></label><label>Data<input id="edData" type="date" required value="${esc(L.data||'')}"></label>
+   <p id="edMsg" class="muted" role="status"></p><div class="row" style="justify-content:flex-end"><button type="button" class="secondary" onclick="fecharModal()">Cancelar</button><button id="edSalvar">Salvar</button></div></form></div></div>`;
+  $('edNome').focus();
+}
+async function salvarDadosLiga(e){
+  e.preventDefault();
+  const nome=$('edNome').value.trim().replace(/\s+/g,' '),data=$('edData').value,msg=$('edMsg');
+  if(!nome||!data)return;
+  if(nome===L.nome&&data===L.data){fecharModal();return}
+  if(!navigator.onLine){msg.textContent='Sem conexão. Tente de novo com internet.';return}
+  if(fila.pendente||enviando){msg.textContent='Aguarde salvar as últimas alterações e tente de novo.';return}
+  const eventos=[];
+  if(nome!==L.nome)eventos.push({tipo:'liga_renomeada',descricao:'Nome: '+L.nome+' → '+nome});
+  if(data!==L.data)eventos.push({tipo:'liga_data',descricao:'Data: '+fmtData(L.data)+' → '+fmtData(data)});
+  $('edSalvar').disabled=true;msg.textContent='Salvando…';
+  try{
+    const {data:r,error}=await sb.rpc('salvar_liga',{p_id:L.id,p_versao_esperada:L.versao,p_nome:nome,p_data:data,p_eventos:eventos});
+    if(error)throw error;
+    if(!r||!r.ok){msg.textContent=r&&r.conflito?'A liga foi alterada em outro aparelho. Feche, atualize a tela e tente de novo.':'Resposta inesperada do servidor. Nada foi alterado.';$('edSalvar').disabled=false;return}
+    Object.assign(L,{versao:r.versao,status:r.status,atualizado_em:r.atualizado_em,nome,data});
+    gravarCache();fecharModal();render();
+  }catch(err){msg.textContent='Não foi possível salvar: '+traduzErro(err);$('edSalvar').disabled=false}
 }
 /* ---------- Finanças ---------- */
 // Caixa único da liga. Tudo vem do servidor (fin_resumo); nada é guardado neste aparelho.

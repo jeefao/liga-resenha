@@ -189,7 +189,7 @@ try {
   check('temporada: etapas atual, próximas e jogadas', ['Atual', 'Próximas', 'Data prevista: 07/03/2027', 'Data a definir', 'Jogadas', 'Encerrada', 'Inscrições'].every((x) => te.includes(x)), te.slice(0, 900).split('\n').join(' ¦ '));
   await evP(() => abrirEtapaPublica(TE.find((l) => l.etapa_numero === 1).id));
   check('etapa abre nos jogos, com voltar para a temporada', (await evP(() => view + '/' + tab)) === 'publica-etapa/Jogos' && (await semEdicao()) && (await txtP()).includes('← Temporada Teste') && (await evP(() => document.querySelectorAll('#main input:disabled').length)) > 0);
-  for (const t of ['Grupos', 'Classificação', 'Chave']) { await evP((x) => { tab = x; render(); }, t); check('etapa: aba ' + t + ' sem edição', await semEdicao()); }
+  for (const t of ['Jogos', 'Grupos', 'Classificação', 'Chave']) { await evP((x) => { tab = x; render(); }, t); check('etapa: aba ' + t + ' sem edição', await semEdicao()); const tt = await txtP(); check('etapa: aba ' + t + ' sem instruções de administrador', !/Informe dois placares|jogos concluídos|Sortear grupos|sorteios acidentais|Ir para jogos|definir o desempate manualmente|Imprimir|Selecione quem venceu/.test(tt), tt.slice(0, 400)); }
   await pub.screenshot({ path: SAIDA + '/publica-chave.png' });
   await evP(() => voltarConsulta());
   check('voltar da etapa volta para as etapas da temporada', (await evP(() => view + '/' + pTab)) === 'publica-temporada/Etapas');

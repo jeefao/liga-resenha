@@ -60,6 +60,9 @@ try {
   check('valor zero tira o 3º; o pago continua', JSON.stringify((await premios()).map((x) => [x[1], x[5]])) === JSON.stringify([[1, true], [2, false]]), JSON.stringify(await premios()));
   // consulta: a premiação lançada aparece para todos, sem data nem pagamento
   await ev(() => abrirConsulta()); await espera(500); await ev(() => abrirEtapaPublica('lr')); await espera(500);
+  const premDet = "[...document.querySelectorAll('#main details')].find((d) => d.textContent.includes('Premiação da rodada'))";
+  check('consulta: atletas, depois premiação (fechada), depois "Como funciona"', await ev((pd) => { const h = document.getElementById('main').innerHTML, a = h.indexOf('Atletas confirmados'), p = h.indexOf('Premiação da rodada'); return a >= 0 && a < p && p < h.indexOf('Como funciona esta rodada') && !eval(pd).open; }, premDet));
+  await ev((pd) => { eval(pd).open = true; }, premDet); await espera(100);
   t = await txt();
   const tp = t.slice(t.indexOf('Premiação da rodada'), t.indexOf('Premiação da rodada') + 200);
   check('consulta: mostra a premiação da rodada', /Campeões\s*R\$\s200,00/.test(tp) && /Finalistas\s*R\$\s100,00/.test(tp) && !tp.includes('3º lugar') && !/Pago|previsto/.test(tp), tp);

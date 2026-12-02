@@ -96,13 +96,13 @@ export const MOCK = () => {
     salvar_liga(p) {
       const l = db.ligas[p.p_id];
       if (l.versao !== p.p_versao_esperada) return { ok: false, conflito: true, versao_servidor: l.versao };
-      if (l.status === 'finalizada' && !p.p_motivo) throw { message: 'motivo_obrigatorio' };
+      if (l.status === 'finalizada' && p.p_dados && !p.p_motivo) throw { message: 'motivo_obrigatorio' };
       if (atual && atual.admin && !atual.dono && !(atual.permissoes || []).includes('ligas')) {
         const d = p.p_dados;
         if (!(atual.permissoes || []).includes('placares') || l.status !== 'andamento' || l.dados.status !== 'drawn' || p.p_nome || (p.p_status && p.p_status !== 'andamento')
           || (d && (JSON.stringify(d.names) !== JSON.stringify(l.dados.names) || d.status !== 'drawn' || !d.drawn))) throw { message: 'sem_permissao' };
       }
-      Object.assign(l, { dados: p.p_dados ?? l.dados, status: p.p_status ?? l.status, etapa: p.p_etapa ?? l.etapa, versao: l.versao + 1, atualizado_em: agora(), participantes: (p.p_dados ?? l.dados).names.length });
+      Object.assign(l, { nome: p.p_nome ? p.p_nome.trim() : l.nome, data: p.p_data ?? l.data, dados: p.p_dados ?? l.dados, status: p.p_status ?? l.status, etapa: p.p_etapa ?? l.etapa, versao: l.versao + 1, atualizado_em: agora(), participantes: (p.p_dados ?? l.dados).names.length });
       (window.__eventos ||= []).push(...(p.p_eventos || []).map((e) => ({ ...e, motivo: p.p_motivo })));
       return resumo(l);
     },

@@ -306,3 +306,10 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .sino-item p{margin-top:4px}
 .sino-item .muted{font-size:12px;white-space:nowrap}
 .sino-item.novo{border-color:rgba(244,200,90,.55);background:rgba(244,200,90,.08)}
+
+/* cabeçalho da liga compacto + lápis */
+.topo-liga .topo-linha{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.topo-liga .topo-acoes{gap:8px;justify-content:flex-end}
+.topo-tit{display:flex;align-items:center;gap:6px;margin:10px 0 2px}
+.topo-tit h2{margin:0}
+.lapis{padding:4px 8px;min-height:0;font-size:15px;line-height:1}
