@@ -197,6 +197,7 @@ try {
   check('etapa sem sorteio mostra atletas', (await txtP()).includes('Grupos ainda não sorteados') && (await txtP()).includes('Fulano'));
   await evP(() => irSecaoPublica('relampagos'));
   const tr = await txtP();
+  check('relâmpagos: sem o selo "Relâmpago", com a situação colorida', await evP(() => { const c = [...document.querySelectorAll('#main .match-card')]; return c.length > 0 && c.every((x) => !x.querySelector('.match-label') && x.querySelector('.sit-pub')) && c.some((x) => x.querySelector('.sit-insc, .sit-and, .sit-enc')); }));
   check('relâmpago criada aparece; arquivada e lixeira não', tr.includes('Relâmpago Feriado') && !tr.includes('Relâmpago Arquivada') && !tr.includes('Relâmpago Lixeira') && (await semEdicao()), tr.slice(0, 600).split('\n').join(' ¦ '));
   await evP(() => abrirEtapaPublica('rel1'));
   check('relâmpago abre os inscritos', (await txtP()).includes('Inscrito Um') && (await txtP()).includes('← Relâmpagos'));

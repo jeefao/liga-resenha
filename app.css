@@ -313,3 +313,9 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .topo-tit{display:flex;align-items:center;gap:6px;margin:10px 0 2px}
 .topo-tit h2{margin:0}
 .lapis{padding:4px 8px;min-height:0;font-size:15px;line-height:1}
+
+/* situação da liga na consulta */
+.sit-pub{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid}
+.sit-insc{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45);color:#86efac}
+.sit-and{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.5);color:#93c5fd}
+.sit-enc{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.45);color:#fca5a5}

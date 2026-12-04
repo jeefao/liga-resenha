@@ -1,4 +1,4 @@
-const APP_VERSION='7.20.1';
+const APP_VERSION='7.20.2';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1519,9 +1519,11 @@ function subCabecalho(volta,titulo,linha){
   return `<div style="margin-top:14px;border-top:1px solid #334155;padding-top:12px">${volta?`<button class="ghost pub" onclick="voltarConsulta()">← ${volta}</button>`:''}<h2 style="margin:10px 0 2px">${titulo}</h2>${linha?`<p class="muted">${linha}</p>`:''}</div>`;
 }
 function statusEtapaPublica(l){return ligaEncerrada(l)?'Encerrada':l.status==='preparacao'?'Inscrições':'Em andamento'}
+// situação da liga na consulta: verde inscrições, azul em andamento, vermelho encerrada
+function seloSituacao(l){const t=statusEtapaPublica(l);return `<span class="sit-pub ${t==='Encerrada'?'sit-enc':t==='Inscrições'?'sit-insc':'sit-and'}">${t}</span>`}
 function cartaoLigaPublica(l,rotulo){
-  return `<div class="match-card" style="margin-top:10px"><div class="match-label">${rotulo}</div>
-    <p style="margin-top:6px"><b>${esc(l.nome)}</b> • ${fmtData(l.data)} • ${statusEtapaPublica(l)}${l.participantes?' • '+l.participantes+' atletas':''}</p>
+  return `<div class="match-card" style="margin-top:10px"><div class="row" style="gap:6px">${rotulo?`<div class="match-label" style="margin-bottom:0">${rotulo}</div>`:''}${seloSituacao(l)}</div>
+    <p style="margin-top:8px"><b>${esc(l.nome)}</b> • ${fmtData(l.data)}${l.participantes?' • '+l.participantes+' atletas':''}</p>
     <div class="panel-actions"><button class="secondary pub" onclick="abrirEtapaPublica('${l.id}')">${l.dados&&l.dados.drawn?'Ver grupos e jogos':'Ver inscritos'}</button></div></div>`;
 }
 // próxima liga: a aberta (inscrições ou em andamento) de data mais próxima; sem nenhuma, a próxima etapa prevista
@@ -1652,7 +1654,7 @@ function renderEtapasPublicas(){
   return h+'</section>';
 }
 function renderRelampagosPublicas(){
-  return `<section><h2>Ligas relâmpago</h2><p class="muted">Fora do ranking das temporadas.</p>${PUB.relampagos.length?porProximidade(PUB.relampagos).map(l=>cartaoLigaPublica(l,'Relâmpago')).join(''):'<p class="muted" style="margin-top:10px">Nenhuma liga relâmpago no momento.</p>'}</section>`;
+  return `<section><h2>Ligas relâmpago</h2><p class="muted">Fora do ranking das temporadas.</p>${PUB.relampagos.length?porProximidade(PUB.relampagos).map(l=>cartaoLigaPublica(l,'')).join(''):'<p class="muted" style="margin-top:10px">Nenhuma liga relâmpago no momento.</p>'}</section>`;
 }
 const pubTabs=['Painel','Grupos','Jogos','Classificação','Chave'];
 function abrirEtapaPublica(id,daRodada=false){
