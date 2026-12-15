@@ -36,11 +36,19 @@ try {
   });
   await ev(() => abrirConsulta()); await espera(700);
   await ev(() => irSecaoPublica('temporadas')); await espera(300);
+  check('consulta: Temporadas encerradas começa minimizada', await ev(() => { const d = document.querySelector('section.enc > details'); return !!d && !d.open && d.innerText.includes('Temporadas encerradas (2)'); }));
+  await ev(() => { DOBRAS.add('encerradas'); render(); }); await espera(200);
   let t = await txt();
   check('consulta: bloco Temporadas encerradas com as duas', t.includes('Temporadas encerradas') && t.includes('1ª Temporada 2026') && t.includes('2ª Temporada 2026'), t.slice(0, 900));
-  check('ranking geral: soma as temporadas (Ana 83 em 6 etapas, Beto 60 em 4)', await ev(() => { document.querySelector('.ranking-geral details').open = true; const l = [...document.querySelectorAll('.ranking-geral tr')].slice(1).map((r) => [...r.children].map((c) => c.innerText.trim()).join('|')); return l.join(';') === '1º|Ana Teste|2|6|83;2º|Beto Antigo|2|4|60' || l.join(';'); }) === true, await ev(() => [...document.querySelectorAll('.ranking-geral tr')].map((r) => r.innerText).join(' / ')));
+  // aba Ranking Geral
+  await ev(() => irSecaoPublica('geral')); await espera(300);
+  check('aba Ranking Geral depois de Relâmpagos, só com o ranking', (await ev(() => [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join())).includes('Relâmpagos,Ranking Geral') && !(await txt()).includes('Temporadas encerradas'));
+  check('ranking geral: pódio com a soma das temporadas (Ana 83 em 6 etapas, Beto 60 em 4)', await ev(() => { const p = (n) => document.querySelector('.rg-p[data-pos="' + n + '"]'); return p(1).innerText.includes('Ana Teste') && p(1).innerText.includes('83') && p(1).innerText.includes('2 temporadas • 6 etapas') && p(2).innerText.includes('Beto Antigo') && p(2).innerText.includes('60') && p(2).innerText.includes('4 etapas'); }));
+  await ev(() => { PSIT = { ...(PSIT || {}), atleta_id: 'bb' }; render(); }); await espera(200);
+  check('ranking geral: mostra a sua posição e quanto falta', await ev(() => { const v = document.querySelector('.rg-voce'); return !!v && /2º\s*de 2/.test(v.innerText) && v.innerText.includes('faltam 23 para o 1º'); }));
+  await ev(() => { PSIT.atleta_id = null; render(); }); await espera(200);
   await (await page.$('.ranking-geral')).screenshot({ path: SAIDA + '/ranking-geral.png' });
-  await ev(() => { document.querySelector('.ranking-geral details').open = false; });
+  await ev(() => irSecaoPublica('temporadas')); await espera(300);
   check('mostra a mais recente primeiro, com regras', t.includes('3 rodadas • contam as 2 melhores • rodada 3 vale o dobro'));
   check('tabela: F na falta, descartada apagada e total', await ev(() => { const l = [...document.querySelectorAll('.enc-tab tbody tr')]; return l.length === 2 && l[1].children[2].innerText === 'F' && l[0].children[2].classList.contains('enc-desc') && l[0].querySelector('.enc-tot').innerText === '42'; }));
   check('top 3 destacado', await ev(() => document.querySelector('.enc-tab tbody tr td').classList.contains('enc-top')));

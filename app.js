@@ -1,4 +1,4 @@
-const APP_VERSION='7.21.0';
+const APP_VERSION='7.22.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -891,8 +891,8 @@ function renderInicio(){
    <div class="panel-actions"><button onclick="importarAntiga()">Importar como nova liga</button><button class="secondary" onclick="baixarAntiga()">Baixar backup</button><button class="ghost" onclick="ocultarAntiga()">Ocultar aviso</button></div></section>`;
   const tVer=tAtivas.filter(t=>t.status==='andamento'),tVerF=tVer.length?tVer:tAtivas.slice(0,1),tOutras=tAtivas.filter(t=>!tVerF.includes(t));
   h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Temporadas</h2><button class="secondary" onclick="view='nova-temporada';render()">+ Nova temporada</button></div>${tAtivas.length?linhas(tVerF.map(linhaTemporada)):'<p class="muted" style="margin-top:8px">Nenhuma temporada ainda.</p>'}${maisLinhas('Outras temporadas',tOutras.map(linhaTemporada))}${maisLinhas('Temporadas arquivadas',tArquivadas.map(linhaTemporada))}</section>`;
-  const RVER=3;
-  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:8px">Carregando…</p>':ativas.length?linhas(ativas.slice(0,RVER).map(linhaLiga)):listaInfo.origem==='cache'?'<p class="muted" style="margin-top:8px">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted" style="margin-top:8px">Nenhuma liga ainda.</p>'}${maisLinhas('Mais ligas relâmpago',ativas.slice(RVER).map(linhaLiga))}${maisLinhas('Arquivadas',arquivadas.map(linhaLiga))}</section>`;
+  const RVER=3,abertas=ativas.filter(x=>!ligaEncerrada(x)),encerradasR=ativas.filter(ligaEncerrada);
+  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:8px">Carregando…</p>':abertas.length?linhas(abertas.slice(0,RVER).map(linhaLiga)):ativas.length?'<p class="muted" style="margin-top:8px">Nenhuma liga aberta.</p>':listaInfo.origem==='cache'?'<p class="muted" style="margin-top:8px">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted" style="margin-top:8px">Nenhuma liga ainda.</p>'}${maisLinhas('Mais ligas relâmpago',abertas.slice(RVER).map(linhaLiga))}${maisLinhas('Encerradas',encerradasR.map(linhaLiga))}${maisLinhas('Arquivadas',arquivadas.map(linhaLiga))}</section>`;
   h+=`<section><h3>Backups</h3><p class="muted" style="margin-top:6px">Exporte todas as ligas num arquivo. A importação sempre cria ligas novas e nunca altera as existentes.</p>
    ${ehDono()?`<p style="margin-top:8px"><b>Backup completo</b> (ligas, temporadas, regulamentos, atletas e finanças): ${ultimoBackup()?'último feito neste aparelho em '+fmtDataHora(ultimoBackup()):'<span class="pg-falta chip">nunca feito neste aparelho</span>'}. Faça um por mês e guarde o arquivo fora do celular (e-mail, Drive ou computador).</p>`:''}
    <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar todas as ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></section>`;
@@ -1473,7 +1473,7 @@ const emConsulta=()=>view.startsWith('publica');
 let PUB={temporadas:[],etapas:[],atletas:[],relampagos:[]},pSec='inicio',pTab='Ranking',pInfo={},pOrigem=null;
 // PROX: próxima liga/etapa; PSIT: situação do atleta da conta nela (minha_situacao); pAtleta: painel aberto
 let PROX=null,PSIT=null,pAtleta=null;
-const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos']];
+const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos'],['geral','Ranking Geral']];
 async function abrirConsulta(){
   view='carregando';render();
   try{
@@ -1617,18 +1617,31 @@ function rankingGeral(){
   return lin;
 }
 function blocoRankingGeral(){
-  const lin=rankingGeral();if(!lin.length)return '';
-  const nome=x=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${esc(x.nome)}</a>`:esc(x.nome);
-  return `<section class="ranking-geral"><details${dobra('rgeral')}><summary><h2 class="dobra-tit">🏅 Ranking geral da liga</h2></summary>
-   <p class="muted" style="margin-top:8px">Soma dos pontos de todas as temporadas (a atual entra com os pontos de agora). Empate: quem jogou mais etapas. Só para conhecimento.</p>
-   <div style="overflow-x:auto;margin-top:8px"><table><tr><th>#</th><th>Atleta</th><th title="Temporadas">Temp.</th><th>Etapas</th><th>Pontos</th></tr>${lin.map(x=>`<tr><td>${x.pos}º</td><td>${nome(x)}</td><td>${x.temporadas}</td><td>${x.etapas}</td><td><b>${x.pontos}</b></td></tr>`).join('')}</table></div></details></section>`;
+  const lin=rankingGeral();if(!lin.length)return '<section><h2>Ranking Geral</h2><p class="muted" style="margin-top:6px">Ainda não há pontos de temporada.</p></section>';
+  const link=(x,txt)=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${txt}</a>`:txt;
+  const ini=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).map((w,k,a)=>k===0||k===a.length-1?w[0]:'').join('').toUpperCase().slice(0,2);
+  const meta=x=>`${x.temporadas} temporada${x.temporadas>1?'s':''} • ${x.etapas} etapa${x.etapas===1?'':'s'}`;
+  const lider=lin[0].pontos||1,etapas=lin.reduce((s,x)=>s+x.etapas,0),meu=PSIT&&PSIT.atleta_id,eu=meu&&lin.find(x=>x.id===meu);
+  const top=lin.filter(x=>x.pos<=3).slice(0,3),resto=lin.slice(top.length);
+  const lugar=x=>`<div class="rg-p rg-p${x.pos}${x.id&&x.id===meu?' rg-eu':''}" data-pos="${x.pos}"><div class="rg-medalha">${['🥇','🥈','🥉'][x.pos-1]}</div><div class="rg-av">${esc(ini(x.nome))}</div>
+    <div class="rg-pn">${link(x,esc(x.nome))}</div><div class="rg-pp">${x.pontos}<small>pts</small></div><div class="rg-pm">${meta(x)}</div><div class="rg-degrau">${x.pos}º</div></div>`;
+  const ordemPodio=top.length===3?[top[1],top[0],top[2]]:top;
+  let voce='';
+  if(eu){const acima=lin.filter(x=>x.pontos>eu.pontos).pop();
+    voce=`<div class="rg-voce"><div><div class="rg-voce-tit">Sua posição</div><div class="rg-voce-pos">${eu.pos}º <span>de ${lin.length}</span></div></div><div class="rg-voce-dir"><b>${eu.pontos} pts</b><span>${eu.pos===1?'Você lidera a liga! 👑':acima?`faltam <b>${acima.pontos-eu.pontos}</b> para o ${acima.pos}º`:''}</span></div></div>`}
+  return `<section class="ranking-geral">
+   <div class="rg-hero"><div class="rg-kicker">Liga Resenha • todas as temporadas</div><h2>Ranking Geral</h2><p>${lin.length} atletas • ${etapas} participações em etapas</p></div>
+   <div class="rg-podio">${ordemPodio.map(lugar).join('')}</div>
+   ${voce}
+   ${resto.length?`<ol class="rg-lista">${resto.map(x=>`<li class="rg-linha${x.id&&x.id===meu?' rg-eu':''}" data-pos="${x.pos}"><span class="rg-pos">${x.pos}º</span><div class="rg-info"><div class="rg-nome">${link(x,esc(x.nome))}</div><div class="rg-meta">${meta(x)}</div><div class="rg-barra"><i style="width:${Math.max(4,Math.round(x.pontos/lider*100))}%"></i></div></div><span class="rg-pts">${x.pontos}</span></li>`).join('')}</ol>`:''}
+   <p class="muted rg-nota">Soma dos pontos de todas as temporadas; a atual entra com os pontos de agora. Empate: quem jogou mais etapas. Só para conhecimento.</p></section>`;
 }
 function renderTemporadasPublicas(){
   const enc=new Set(encLista().map(t=>t.id)),ativas=PUB.temporadas.filter(t=>!enc.has(t.id));
-  if(!ativas.length)return enc.size?blocoRankingGeral()+blocoEncerradas(true):'<section><h2>Temporadas</h2><p class="muted" style="margin-top:6px">Nenhuma temporada ainda.</p></section>';
+  if(!ativas.length)return enc.size?blocoEncerradas(true):'<section><h2>Temporadas</h2><p class="muted" style="margin-top:6px">Nenhuma temporada ainda.</p></section>';
   return `<section><h2>Temporadas</h2>${porProximidade(ativas,t=>dataTemporada(t,PUB.etapas)).map(t=>{const n=PUB.etapas.filter(e=>e.temporada_id===t.id).length;return `<div class="match-card" style="margin-top:10px"><div class="match-label">${T_STATUS[t.status]||esc(t.status)}</div>
     <p style="margin-top:6px"><b>${esc(t.nome)}</b>${t.inicio?' • início '+fmtData(t.inicio):''} • ${n} etapa(s)</p>
-    <div class="panel-actions"><button class="secondary pub" onclick="abrirTemporadaPublica('${t.id}')">Ver classificação e etapas</button></div></div>`}).join('')}</section>`+blocoRankingGeral()+blocoEncerradas(true);
+    <div class="panel-actions"><button class="secondary pub" onclick="abrirTemporadaPublica('${t.id}')">Ver classificação e etapas</button></div></div>`}).join('')}</section>`+blocoEncerradas(true);
 }
 // Temporadas encerradas: classificação congelada (gravada ao encerrar no app ou importada das planilhas)
 let ENC={id:null,modo:'pontos'};
@@ -1654,12 +1667,13 @@ function blocoEncerradas(link,lista){
   const t=l.find(x=>x.id===ENC.id),c=t.classificacao,dob=c.dobradas||[];
   const info=[`${c.rodadas} rodadas`,c.conta_melhores&&c.conta_melhores<c.rodadas?`contam as ${c.conta_melhores} melhores`:'',dob.length?`rodada ${dob.join(', ')} vale o dobro`:''].filter(Boolean).join(' • ');
   const b=(m,txt)=>`<button class="${ENC.modo===m?'':'secondary '}pub mini" onclick="ENC.modo='${m}';render()">${txt}</button>`;
-  return `<section class="enc"><h2>${lista?'Classificação final':'Temporadas encerradas'}</h2>
+  const ab=lista?'':`<details${dobra('encerradas')}><summary><h2 class="dobra-tit">Temporadas encerradas (${l.length})</h2></summary>`;
+  return `<section class="enc">${lista?'<h2>Classificação final</h2>':ab}
     ${l.length>1?`<div class="enc-abas">${l.map(x=>`<button class="${x.id===ENC.id?'':'secondary '}pub mini" onclick="ENC.id='${x.id}';render()">${esc(x.nome)}</button>`).join('')}</div>`:''}
     <p class="enc-info"><b>${esc(t.nome)}</b><span class="muted">${info}</span></p>
     <div class="enc-abas">${b('pontos','Pontos por rodada')}${b('numeros','Games e vitórias')}</div>
     ${tabelaEncerrada(c,link)}
-    <p class="muted enc-leg">${ENC.modo==='pontos'?'F = falta • número apagado = rodada descartada':c.origem==='planilha'?'Vit. + bônus: vitórias somadas aos bônus de 6×0 e de avanço de fase, como na planilha da liga.':'Games e saldo somam todos os jogos da temporada.'}</p></section>`;
+    <p class="muted enc-leg">${ENC.modo==='pontos'?'F = falta • número apagado = rodada descartada':c.origem==='planilha'?'Vit. + bônus: vitórias somadas aos bônus de 6×0 e de avanço de fase, como na planilha da liga.':'Games e saldo somam todos os jogos da temporada.'}</p>${lista?'':'</details>'}</section>`;
 }
 function historicoEncerradas(id){
   const it=encLista().map(t=>({t,x:t.classificacao.linhas.find(l=>l.atleta_id===id)})).filter(o=>o.x);
@@ -3681,7 +3695,7 @@ function render(){
   if(view==='publica-vazia')h=`<section><h2>Liga Resenha</h2><p class="muted" style="margin-top:6px">${pInfo.erro?'Não foi possível carregar: '+esc(pInfo.erro):'Nenhuma temporada ou liga relâmpago para consultar no momento.'}</p><div class="panel-actions"><button class="pub" onclick="abrirConsulta()">Tentar de novo</button></div></section>`;
   if(view==='publica'){
     $('lifecycle').innerHTML=cabecalhoPublico();$('nav').style.display='none';$('nav').innerHTML='';
-    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
+    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='geral'?blocoRankingGeral():pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
   }
   if(view==='publica-temporada'){
     $('lifecycle').innerHTML=cabecalhoPublico(subCabecalho('Temporadas',esc(T.nome),`${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${T_STATUS[T.status]||esc(T.status)}`));

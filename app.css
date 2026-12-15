@@ -319,3 +319,42 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .sit-insc{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45);color:#86efac}
 .sit-and{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.5);color:#93c5fd}
 .sit-enc{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.45);color:#fca5a5}
+
+/* Ranking Geral: pódio, sua posição e lista */
+.ranking-geral{padding:0;overflow:hidden;background:linear-gradient(180deg,#13244a 0%,#0b1730 55%,#0a1428 100%);border-color:rgba(244,200,90,.28)}
+.rg-hero{padding:22px 18px 8px;text-align:center;background:radial-gradient(420px 180px at 50% -20%,rgba(244,200,90,.32),transparent 70%)}
+.rg-kicker{font-size:12px;letter-spacing:.04em;color:#cdb26a}
+.rg-hero h2{font-size:32px;line-height:1.05;margin:4px 0 6px;background:linear-gradient(180deg,#fff3c4,#f4c85a 55%,#c9932a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rg-hero p{color:#a9b6cc;font-size:13px}
+.rg-podio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;padding:18px 12px 0}
+.rg-p{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;animation:rg-sobe .7s cubic-bezier(.2,.8,.2,1) both}
+.rg-p1{animation-delay:.15s}.rg-p3{animation-delay:.3s}
+.rg-medalha{font-size:24px;line-height:1}
+.rg-av{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#0b1730;margin:4px 0 6px;background:linear-gradient(145deg,#eef0f3,#8f98a6);box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.rg-p1 .rg-av{width:74px;height:74px;font-size:24px;background:linear-gradient(145deg,#fff1b8,#f4c85a 50%,#b8860b);box-shadow:0 0 0 3px rgba(244,200,90,.35),0 0 28px rgba(244,200,90,.45)}
+.rg-p3 .rg-av{background:linear-gradient(145deg,#f3c39a,#a8653a)}
+.rg-pn{font-weight:800;font-size:13px;line-height:1.2;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.rg-pn a,.rg-nome a{color:inherit;text-decoration:none}
+.rg-pp{font-size:22px;font-weight:900;color:#fff;margin-top:2px}.rg-p1 .rg-pp{font-size:28px;color:#f4c85a}
+.rg-pp small{font-size:11px;font-weight:700;color:#a9b6cc;margin-left:2px}
+.rg-pm{font-size:11px;color:#93a1b8;margin-top:1px}
+.rg-degrau{width:100%;margin-top:8px;border-radius:12px 12px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:8px;font-weight:900;font-size:20px;color:rgba(255,255,255,.85);background:linear-gradient(180deg,rgba(238,240,243,.28),rgba(238,240,243,.06));height:54px}
+.rg-p1 .rg-degrau{height:78px;color:#1a1405;background:linear-gradient(180deg,#f6d36b,#c9932a)}
+.rg-p3 .rg-degrau{height:40px;background:linear-gradient(180deg,rgba(224,154,98,.45),rgba(224,154,98,.1))}
+.rg-voce{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(244,200,90,.2),rgba(244,200,90,.05));border:1px solid rgba(244,200,90,.55)}
+.rg-voce-tit{font-size:12px;color:#e9d495}
+.rg-voce-pos{font-size:30px;font-weight:900;color:#f4c85a;line-height:1}.rg-voce-pos span{font-size:13px;font-weight:700;color:#cdd6e4}
+.rg-voce-dir{text-align:right;display:flex;flex-direction:column;gap:2px;font-size:13px;color:#cdd6e4}.rg-voce-dir b{color:#fff}
+.rg-lista{list-style:none;margin:14px 12px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rg-linha{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.rg-linha.rg-eu{border-color:rgba(244,200,90,.6);background:rgba(244,200,90,.1)}
+.rg-pos{flex:none;width:34px;font-weight:900;color:#cdd6e4;font-size:15px}
+.rg-info{flex:1;min-width:0}
+.rg-nome{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-meta{font-size:11px;color:#8f9db4;margin-top:1px}
+.rg-barra{height:4px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}.rg-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#c9932a,#f4c85a)}
+.rg-pts{flex:none;font-weight:900;font-size:18px;color:#fff}
+.rg-nota{padding:14px 14px 16px;font-size:12px}
+.rg-eu .rg-av{outline:2px dashed #f4c85a;outline-offset:3px}
+@keyframes rg-sobe{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rg-p{animation:none}}
