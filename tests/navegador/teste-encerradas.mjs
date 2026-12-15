@@ -43,7 +43,25 @@ try {
   // aba Ranking Geral
   await ev(() => irSecaoPublica('geral')); await espera(300);
   check('aba Ranking Geral depois de Relâmpagos, só com o ranking', (await ev(() => [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join())).includes('Relâmpagos,Ranking Geral') && !(await txt()).includes('Temporadas encerradas'));
-  check('ranking geral: pódio com a soma das temporadas (Ana 83 em 6 etapas, Beto 60 em 4)', await ev(() => { const p = (n) => document.querySelector('.rg-p[data-pos="' + n + '"]'); return p(1).innerText.includes('Ana Teste') && p(1).innerText.includes('83') && p(1).innerText.includes('2 temporadas • 6 etapas') && p(2).innerText.includes('Beto Antigo') && p(2).innerText.includes('60') && p(2).innerText.includes('4 etapas'); }));
+  const linhasRG = () => ev(() => [...document.querySelectorAll('.rg-linha')].map((r) => r.dataset.pos + '|' + r.querySelector('.rg-nome').innerText + '|' + r.querySelector('.rg-pts').innerText).join(';'));
+  check('ranking geral: lista simples, sem pódio, soma as temporadas do ano', !(await ev(() => !!document.querySelector('.rg-p, .rg-medalha'))) && (await linhasRG()) === '1|Ana Teste|83;2|Beto Antigo|60', await linhasRG());
+  check('ranking geral: explica Super Liga (16) e linha de corte (40)', await ev(() => { const t = document.querySelector('.rg-regras').innerText; return t.includes('16 primeiros') && t.includes('41º para baixo'); }));
+  await ev(() => { PUB.encerradas.find((t) => t.id === 'e1').inicio = '2025-01-10'; render(); }); await espera(200);
+  check('ranking geral: separa por ano (abas 2026 e 2025, mais recente primeiro)', (await ev(() => [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join())) === '2026,2025');
+  await ev(() => { RG_ANO = '2025'; render(); }); await espera(200);
+  const so25 = await linhasRG();
+  await ev(() => { PUB.encerradas.find((t) => t.id === 'e1').inicio = '2026-01-10'; RG_ANO = null; render(); }); await espera(200);
+  check('ranking geral: 2025 só com a temporada daquele ano', so25 && so25 !== '1|Ana Teste|83;2|Beto Antigo|60', so25);
+  await ev(() => { const o = PUB.encerradas.find((t) => t.id === 'e1'), b = o.classificacao.linhas[0]; o.__bk = o.classificacao.linhas; o.classificacao.linhas = Array.from({ length: 45 }, (_, k) => ({ ...b, pos: k + 1, nome: 'Extra ' + (k + 1), atleta_id: null, pontos: 200 - k })); render(); }); await espera(200);
+  check('ranking geral: faixa da Super Liga depois do 16º e linha de corte depois do 40º', await ev(() => { const l = [...document.querySelectorAll('.rg-lista > li')]; const iS = l.findIndex((x) => x.classList.contains('rg-div-super')), iC = l.findIndex((x) => x.classList.contains('rg-div-corte')); return iS === 16 && l[iS - 1].dataset.pos === '16' && l[iC - 1].dataset.pos === '40' && l[iC + 1].classList.contains('rg-fora') && l[0].classList.contains('rg-super'); }));
+  // desempate: vitórias > saldo > etapas > maior etapa > manual
+  const ordem = (rows) => ev((rows) => { const o = PUB.encerradas.find((t) => t.id === 'e1'); o.classificacao.linhas = rows.map((r, k) => ({ pos: k + 1, nome: r[0], atleta_id: null, pontos: 50, rod: r[1] })); RG_ANO = '2026'; render(); const l = [...document.querySelectorAll('.rg-linha')].filter((x) => /^T[AB]$/.test(x.querySelector('.rg-nome').innerText.trim())); return l.length === 2 ? l[0].querySelector('.rg-nome').innerText.trim() + (l[0].dataset.pos === l[1].dataset.pos ? '=' : '>') + l[1].querySelector('.rg-nome').innerText.trim() + (l[0].querySelector('.rg-emp') && l[1].querySelector('.rg-emp') ? '*' : '') : document.querySelector('#main').innerText.slice(0, 300); }, rows);
+  check('desempate 1: mais vitórias', (await ordem([['TA', [[25, 20, 5, 2]]], ['TB', [[25, 20, 1, 3]]]])) === 'TB>TA');
+  check('desempate 2: maior saldo', (await ordem([['TA', [[25, 20, 1, 3]]], ['TB', [[25, 20, 4, 3]]]])) === 'TB>TA');
+  check('desempate 3: mais etapas', (await ordem([['TA', [[25, 20, 4, 3]]], ['TB', [[20, 10, 2, 2], [5, 10, 2, 1]]]])) === 'TB>TA');
+  check('desempate 4: maior pontuação numa etapa', (await ordem([['TA', [[20, 10, 2, 2], [5, 10, 2, 1]]], ['TB', [[15, 10, 2, 2], [10, 10, 2, 1]]]])) === 'TA>TB');
+  check('desempate 5: tudo igual fica empatado com aviso de decisão manual', (await ordem([['TA', [[25, 20, 4, 3]]], ['TB', [[25, 20, 4, 3]]]])) === 'TA=TB*');
+  await ev(() => { const o = PUB.encerradas.find((t) => t.id === 'e1'); o.classificacao.linhas = o.__bk; delete o.__bk; render(); }); await espera(200);
   await ev(() => { PSIT = { ...(PSIT || {}), atleta_id: 'bb' }; render(); }); await espera(200);
   check('ranking geral: mostra a sua posição e quanto falta', await ev(() => { const v = document.querySelector('.rg-voce'); return !!v && /2º\s*de 2/.test(v.innerText) && v.innerText.includes('faltam 23 para o 1º'); }));
   await ev(() => { PSIT.atleta_id = null; render(); }); await espera(200);
