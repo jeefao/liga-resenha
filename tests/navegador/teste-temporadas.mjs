@@ -180,6 +180,7 @@ try {
   await evP(() => irSecaoPublica('temporadas'));
   const tt = await txtP();
   check('temporadas: lista a temporada em andamento', tt.includes('Temporada Teste') && tt.includes('Ver classificação e etapas'));
+  check('ranking geral: inclui a temporada em andamento com os pontos de agora', await evP(() => { const g = rankingGeral(), t = PUB.temporadas.find((x) => x.status === 'andamento'); usarTemporada(t.id); const r = calcularRanking().linhas.filter((x) => x.etapas || x.total); T = null; TE = []; return g.length === r.length && r.every((x) => g.some((y) => y.id === x.id && y.pontos === x.total)) && !!document.querySelector('.ranking-geral'); }));
   await evP(() => abrirTemporadaPublica(PUB.temporadas[0].id));
   check('temporada: classificação geral igual à do administrador', (await evP(() => view)) === 'publica-temporada' && (await evP(() => calcularRanking().linhas.map((x) => x.pos + ':' + x.nome + ':' + x.total).join('|'))) === rkAdmin);
   check('temporada: ranking sem botões de edição', (await semEdicao()) && !(await txtP()).includes('WhatsApp'));

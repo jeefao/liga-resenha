@@ -28,8 +28,8 @@ try {
     const base = { participantes: 16, versao: 1, temporada_id: null, etapa_numero: null, excluida_em: null, atualizado_em: agora };
     __db.ligas.pr = { ...base, id: 'pr', nome: 'Rel Prep', data: '2026-12-07', status: 'preparacao', etapa: 'cadastro', dados: { names: nomes, ids: Array(16).fill(null), scores: {}, finals: {}, breaks: {} } };
     // grupo A: lado "a" vence os 3 jogos por 6-2 e 6-1 (sem empate); grupo B: lado "a" vence tudo por 6-4 → três empatados
-    const sc = { '0-0': [6, 2], '0-1': [6, 1], '0-2': [6, 3], '1-0': [6, 4], '1-1': [6, 4], '1-2': [6, 4] };
-    __db.ligas.dr = { ...base, id: 'dr', nome: 'Rel Jogo', data: '2026-12-08', status: 'andamento', etapa: 'grupos', dados: { names: nomes, ids: Array(16).fill(null), scores: sc, finals: {}, breaks: {}, drawn: true, status: 'drawn' } };
+    const sc = { '0-0': [6, 2], '0-1': [6, 1], '0-2': [6, 3], '1-0': [6, 4], '1-1': [6, 4], '1-2': [6, 4], '3-0': [6, 3] };
+    __db.ligas.dr = { ...base, id: 'dr', nome: 'Rel Jogo', data: '2026-12-08', status: 'andamento', etapa: 'grupos', dados: { names: nomes, ids: Array(16).fill(null), scores: sc, finals: {}, breaks: {}, drawn: true, status: 'drawn', suplentes: [{ nome: 'Sup Um', id: null }] } };
   });
   await ev(() => abrirLiga('pr')); await espera(600);
   let t = await txt();
@@ -53,6 +53,21 @@ try {
   t = await txt();
   check('mata-mata: aviso dos jogos + prévia da chave', t.includes('Conclua os') && t.includes('Prévia da chave') && t.includes('Definir empate'));
   await page.screenshot({ path: SAIDA + '/previa-chave.png', fullPage: true });
+  // troca sem W.O.
+  await ev(() => { tab = 'Jogos'; render(); }); await espera(200);
+  check('jogos: botão Substituir só nos grupos com jogo livre', (await ev(() => document.querySelectorAll('[onclick^="abrirSubstituir"]').length)) === 2);
+  await ev(() => abrirSubstituir(2)); await espera(200);
+  check('troca total: oferece o suplente e explica que pontua normal', (await txt()).includes('quem entra fica com a vaga inteira') && (await ev(() => [...$('sbEntra').options].some((o) => o.value === 's:0'))));
+  await page.screenshot({ path: SAIDA + '/substituir.png' });
+  const sai = await ev(() => +$('sbSai').value);
+  await ev(() => { $('sbEntra').value = 's:0'; confirmarSubstituir(2); }); await espera(500);
+  check('troca total: suplente fica com a vaga, sem placar e sem W.O.', await ev((p) => { const d = __db.ligas.dr.dados; return d.names[p] === 'Sup Um' && !(d.suplentes || []).length && !Object.keys(d.scores).some((k) => k.startsWith('2-')) && !(d.gsubs || []).length && !(d.wo && Object.keys(d.wo).length); }, sai));
+  check('troca total: fica no histórico', await ev(() => (window.__eventos || []).some((e) => /Troca no Grupo C \(sem W\.O\.\)/.test(e.descricao))));
+  await ev(() => abrirSubstituir(3)); await espera(200);
+  check('troca no meio do grupo: entra a partir do jogo 2', (await txt()).includes('a partir do jogo 2'));
+  await ev(() => { $('sbEntra').value = 'i:0'; confirmarSubstituir(3); }); await espera(500);
+  check('troca no meio: vira substituto do jogo 2 em diante, sem W.O.', await ev(() => { const g = __db.ligas.dr.dados.gsubs || []; return g.length === 1 && g[0].jogo === 1 && g[0].entra === 0 && Object.keys(__db.ligas.dr.dados.scores).length === 7; }));
+  await ev(() => abrirLiga('dr')); await espera(500);
   // consulta: aba Painel
   await ev(() => { PUB.relampagos = [__db.ligas.dr, __db.ligas.pr]; abrirEtapaPublica('dr'); }); await espera(400);
   check('consulta: abas começam por Painel', (await ev(() => [...document.querySelectorAll('#nav button')].map((b) => b.textContent).join())) === 'Painel,Grupos,Jogos,Classificação,Chave');

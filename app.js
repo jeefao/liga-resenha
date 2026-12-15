@@ -1,4 +1,4 @@
-const APP_VERSION='7.20.2';
+const APP_VERSION='7.21.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1597,12 +1597,38 @@ function renderInicioPublico(){
   h+=`<section><h3>Participações (${ult.length})</h3>${ult.map(p=>{const x=p.x;return `<a href="#" class="painel-linha" onclick="abrirEtapaPublica('${p.l.id}');return false"><div style="min-width:0"><b>${p.t?'Etapa '+p.l.etapa_numero+' • '+esc(p.t.nome):esc(p.l.nome)}</b><p class="muted">${fmtData(p.l.data)} • ${x&&x.j?x.vt+'V '+(x.j-x.vt)+'D'+(x.posicao?' • '+x.posicao+'º no grupo':''):statusEtapaPublica(p.l)}</p></div><div class="painel-res">${RES_LABEL[p.res]||''}</div></a>`}).join('')}</section>`;
   return h;
 }
+// Ranking geral da liga: soma dos pontos de todas as temporadas (encerradas + em andamento), só para conhecimento
+function rankingGeral(){
+  const mapa=new Map(),add=(id,nome,tid,pontos,etapas)=>{
+    const k=id||'nome:'+String(nome||'').trim().toLowerCase();if(!k||k==='nome:')return;
+    const x=mapa.get(k)||{id:id||null,nome,pontos:0,etapas:0,temps:new Set()};
+    if(id&&!x.id)x.id=id;x.pontos+=Number(pontos)||0;x.etapas+=etapas;x.temps.add(tid);mapa.set(k,x);
+  };
+  const enc=encLista();
+  for(const t of enc)for(const l of t.classificacao.linhas){const r=Array.isArray(l.rod)?l.rod:[];add(l.atleta_id,l.nome,t.id,l.pontos,r.filter(c=>Array.isArray(c)&&!c[4]).length)}
+  const ids=new Set(enc.map(t=>t.id)),guarda=[T,TE];
+  try{for(const t of PUB.temporadas.filter(t=>t.status==='andamento'&&!ids.has(t.id))){if(!usarTemporada(t.id))continue;for(const x of calcularRanking().linhas)if(x.etapas||x.total)add(x.id,x.nome,t.id,x.total,x.etapas)}}
+  finally{[T,TE]=guarda}
+  const at=new Map((PUB.atletas||[]).map(a=>[a.id,a.nome]));
+  const lin=[...mapa.values()].map(x=>({...x,nome:x.id&&at.get(x.id)||x.nome,temporadas:x.temps.size}));
+  const cmp=(a,b)=>b.pontos-a.pontos||b.etapas-a.etapas;
+  lin.sort((a,b)=>cmp(a,b)||a.nome.localeCompare(b.nome,'pt-BR'));
+  lin.forEach((x,i)=>x.pos=i&&cmp(lin[i-1],x)===0?lin[i-1].pos:i+1);
+  return lin;
+}
+function blocoRankingGeral(){
+  const lin=rankingGeral();if(!lin.length)return '';
+  const nome=x=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${esc(x.nome)}</a>`:esc(x.nome);
+  return `<section class="ranking-geral"><details${dobra('rgeral')}><summary><h2 class="dobra-tit">🏅 Ranking geral da liga</h2></summary>
+   <p class="muted" style="margin-top:8px">Soma dos pontos de todas as temporadas (a atual entra com os pontos de agora). Empate: quem jogou mais etapas. Só para conhecimento.</p>
+   <div style="overflow-x:auto;margin-top:8px"><table><tr><th>#</th><th>Atleta</th><th title="Temporadas">Temp.</th><th>Etapas</th><th>Pontos</th></tr>${lin.map(x=>`<tr><td>${x.pos}º</td><td>${nome(x)}</td><td>${x.temporadas}</td><td>${x.etapas}</td><td><b>${x.pontos}</b></td></tr>`).join('')}</table></div></details></section>`;
+}
 function renderTemporadasPublicas(){
   const enc=new Set(encLista().map(t=>t.id)),ativas=PUB.temporadas.filter(t=>!enc.has(t.id));
-  if(!ativas.length)return enc.size?blocoEncerradas(true):'<section><h2>Temporadas</h2><p class="muted" style="margin-top:6px">Nenhuma temporada ainda.</p></section>';
+  if(!ativas.length)return enc.size?blocoRankingGeral()+blocoEncerradas(true):'<section><h2>Temporadas</h2><p class="muted" style="margin-top:6px">Nenhuma temporada ainda.</p></section>';
   return `<section><h2>Temporadas</h2>${porProximidade(ativas,t=>dataTemporada(t,PUB.etapas)).map(t=>{const n=PUB.etapas.filter(e=>e.temporada_id===t.id).length;return `<div class="match-card" style="margin-top:10px"><div class="match-label">${T_STATUS[t.status]||esc(t.status)}</div>
     <p style="margin-top:6px"><b>${esc(t.nome)}</b>${t.inicio?' • início '+fmtData(t.inicio):''} • ${n} etapa(s)</p>
-    <div class="panel-actions"><button class="secondary pub" onclick="abrirTemporadaPublica('${t.id}')">Ver classificação e etapas</button></div></div>`}).join('')}</section>`+blocoEncerradas(true);
+    <div class="panel-actions"><button class="secondary pub" onclick="abrirTemporadaPublica('${t.id}')">Ver classificação e etapas</button></div></div>`}).join('')}</section>`+blocoRankingGeral()+blocoEncerradas(true);
 }
 // Temporadas encerradas: classificação congelada (gravada ao encerrar no app ou importada das planilhas)
 let ENC={id:null,modo:'pontos'};
@@ -2932,7 +2958,7 @@ function avisosSubGrupo(g){
 function renderGroupGames(){
   if(!S.drawn)return `<section><h2>Jogos</h2><p class="muted">Realize o sorteio na aba Grupos antes de lançar os placares.</p><div class="panel-actions"><button onclick="tab='Grupos';render()">Ir para grupos</button></div></section>`;
   let h=ehPublica()?'':`<section><h2>Jogos de grupos</h2><p class="muted">${totalGroupGames()}/${groupGameCount()} jogos concluídos. Informe dois placares inteiros diferentes. Não existe empate no jogo.</p><div class="panel-actions"><button class="secondary" onclick="abrirImagemJogos('grupos')">🖼 Imagem / 🖨 Imprimir</button></div></section>`;
-  for(let g=0;g<groupIndexes().length;g++)h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3>${avisosSubGrupo(g)}<div class="round-stack" style="margin-top:10px">${games(g).map((m,i)=>scorecard(m,'scores','') ).join('')}</div></section>`;
+  for(let g=0;g<groupIndexes().length;g++)h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h3>Grupo ${'ABCDEFGH'[g]}</h3>${!ehPublica()&&podeLancarGrupo()&&jogoLivreDoGrupo(g)<3?`<button class="ghost" style="padding:6px 10px;font-size:13px;min-height:0" onclick="abrirSubstituir(${g})">↺ Substituir</button>`:''}</div>${avisosSubGrupo(g)}<div class="round-stack" style="margin-top:10px">${games(g).map((m,i)=>scorecard(m,'scores','') ).join('')}</div></section>`;
   return h;
 }
 function renderClassification(){
@@ -3066,6 +3092,52 @@ function desfazerGrupoTela(k){
   const s=(S.gsubs||[])[k];if(!s)return;
   if(!confirm(`Desfazer? ${rawName(s.pos)} volta a jogar no lugar de ${rawName(s.entra)}.`))return;
   const e=desfazerGrupo(k);if(e)alert(e);render();
+}
+// Troca sem W.O. na fase de grupos: antes do 1º jogo do grupo a vaga passa inteira para quem entra;
+// depois, quem entra joga a partir do próximo jogo sem placar (como na lesão)
+function jogoLivreDoGrupo(g){let j=3;while(j>0&&!valid(S.scores[g+'-'+(j-1)]))j--;return j}
+function trocarNaVaga(pos,sel,motivo){
+  if(!podeLancarGrupo())return 'Lançamentos bloqueados.';
+  if(soPlacar())return 'Você só tem permissão para placares: peça ao dono da liga para fazer a troca.';
+  const g=grupoDe(pos);if(g<0||pos>=capacity())return 'Posição inválida.';
+  if(jogoLivreDoGrupo(g)!==0)return 'O grupo já tem placar: use a troca a partir do próximo jogo.';
+  if((S.gsubs||[]).some(s=>s.pos===pos))return 'Este atleta já tem substituto no grupo.';
+  let nome,id=null,k=-1;
+  if(/^s:\d+$/.test(sel||'')){k=+sel.slice(2);const x=sups()[k];if(!x)return 'Este suplente não existe mais.';nome=x.nome;id=x.id||null}
+  else if(/^a:./.test(sel||'')){const a=opcoesGrupo(g).cadastro.find(x=>x.id===sel.slice(2));if(!a)return 'Este atleta não pode entrar: já está na liga.';nome=a.nome;id=a.id}
+  else return 'Escolha quem entra.';
+  if(S.names.some((n,i)=>i!==pos&&(id&&S.ids&&S.ids[i]===id||String(n).trim().toLowerCase()===String(nome).trim().toLowerCase())))return 'Este atleta já está na liga.';
+  const m=String(motivo||'').trim().slice(0,60)||'não compareceu',sai=rawName(pos);
+  S.names[pos]=nome;S.ids=S.ids||S.names.map(()=>null);S.ids[pos]=id;
+  if(k>=0)S.suplentes.splice(k,1);
+  persist([{tipo:'substituicao',descricao:`Troca no Grupo ${'ABCDEFGH'[g]} (sem W.O.): Sai ${sai} (${m}) → Entra ${nome}${k>=0?' (suplente)':''}`}]);
+  return null;
+}
+function abrirSubstituir(g){
+  const j=jogoLivreDoGrupo(g),les=(S.gsubs||[]).map(s=>s.pos);
+  if(j>=3)return alert('Os 3 jogos deste grupo já têm placar.');
+  const quem=group(g).filter(i=>!les.includes(i)),op=opcoesGrupo(g),total=j===0;
+  const sp=total?sups().map((x,k)=>({x,k})).filter(({x})=>!S.names.some(n=>String(n).trim().toLowerCase()===String(x.nome).trim().toLowerCase())):[];
+  const opcoes=`<option value="">Escolha…</option>`+(sp.length?`<optgroup label="Suplentes da rodada">${sp.map(({x,k})=>`<option value="s:${k}">${esc(x.nome)}</option>`).join('')}</optgroup>`:'')
+    +(op.cadastro.length?`<optgroup label="Cadastro (de fora da liga)">${op.cadastro.map(a=>`<option value="a:${esc(a.id)}">${esc(a.nome)}</option>`).join('')}</optgroup>`:'')
+    +(!total&&op.liga.length?`<optgroup label="Da liga (outro grupo) — não pontua">${op.liga.map(i=>`<option value="i:${i}">${name(i)} — Grupo ${'ABCDEFGH'[grupoDe(i)]}</option>`).join('')}</optgroup>`:'');
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box" role="dialog" aria-label="Substituir atleta"><h2>Substituir atleta — Grupo ${'ABCDEFGH'[g]}</h2>
+   <p class="muted">${total?'Nenhum jogo do grupo tem placar: quem entra fica com a vaga inteira e pontua normalmente. Quem sai deixa a rodada.':`Quem entra joga a partir do jogo ${j+1}. Quem sai fica com o que já jogou e não classifica.`} Sem W.O.: nenhum placar é lançado.</p>
+   <label style="margin-top:12px">Quem sai<select id="sbSai">${quem.map(i=>`<option value="${i}">${name(i)}</option>`).join('')}</select></label>
+   <label style="margin-top:12px">Quem entra<select id="sbEntra">${opcoes}</select></label>
+   <div class="panel-actions" style="margin-top:6px"><button class="secondary" onclick="novoAtletaParaTroca(${g})">+ Cadastrar atleta novo</button></div>
+   <label style="margin-top:12px">Motivo<input id="sbMotivo" maxlength="60" value="${total?'não compareceu':'lesão'}"></label>
+   <div class="panel-actions"><button onclick="confirmarSubstituir(${g})">CONFIRMAR TROCA</button><button class="secondary" onclick="fecharModal()">Cancelar</button></div></div></div>`;
+}
+function novoAtletaParaTroca(g){
+  abrirAtletaForm(null,'',a=>{abrirSubstituir(g);const s=$('sbEntra');if(s&&a&&[...s.options].some(o=>o.value==='a:'+a.id))s.value='a:'+a.id});
+}
+function confirmarSubstituir(g){
+  const pos=+$('sbSai').value,sel=$('sbEntra').value,m=$('sbMotivo').value,j=jogoLivreDoGrupo(g);
+  if(!sel)return alert('Escolha quem entra.');
+  const e=j===0?trocarNaVaga(pos,sel,m):substituirNoGrupo(pos,j,sel,m);
+  if(e)return alert(e);
+  fecharModal();render();
 }
 function abrirWO(id){
   const kind=id.includes('-')?'scores':'finals',m=jogoPorId(id);if(!m)return;
