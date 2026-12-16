@@ -1,4 +1,4 @@
-const APP_VERSION='7.23.0';
+const APP_VERSION='7.23.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1621,10 +1621,12 @@ function rankingGeral(ano){
   return lin;
 }
 let RG_ANO=null;
-const RG_SUPER=16,RG_CORTE=40;
+const RG_SUPER=16,RG_CORTE=40,RG_VALE=2027;
 function blocoRankingGeral(){
   const anos=anosRanking();if(!anos.length)return '<section><h2>Ranking Geral</h2><p class="muted" style="margin-top:6px">Ainda não há pontos de temporada.</p></section>';
-  if(!anos.includes(RG_ANO))RG_ANO=anos[0];
+  if(!anos.includes(RG_ANO))RG_ANO=null;
+  const botoes=`<div class="rg-anos">${anos.map(a=>`<button class="${a===RG_ANO?'':'secondary '}pub" onclick="RG_ANO='${a}';render()">${a}</button>`).join('')}</div>`;
+  if(!RG_ANO)return `<section class="ranking-geral"><div class="rg-hero"><h2>Ranking Geral</h2><p>Escolha o ano para ver o ranking</p></div>${botoes}<p class="muted rg-escolha">O Ranking Geral vale a partir de ${RG_VALE}. Anos anteriores aparecem só como exemplo.</p></section>`;
   const lin=rankingGeral(RG_ANO);
   const link=(x,txt)=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${txt}</a>`:txt;
   const meta=x=>`${x.temporadas} temp. • ${x.etapas} etapa${x.etapas===1?'':'s'} • ${x.v} V • SG ${x.sg>0?'+':''}${x.sg}${x.empate?' • <span class="rg-emp">empate: decisão manual</span>':''}`;
@@ -1643,7 +1645,8 @@ function blocoRankingGeral(){
   }
   return `<section class="ranking-geral">
    <div class="rg-hero"><h2>Ranking Geral</h2><p>Soma de todas as temporadas do ano</p></div>
-   ${anos.length>1?`<div class="rg-anos">${anos.map(a=>`<button class="${a===RG_ANO?'':'secondary '}pub mini" onclick="RG_ANO='${a}';render()">${a}</button>`).join('')}</div>`:`<div class="rg-anos"><button class="pub mini">${RG_ANO}</button></div>`}
+   ${botoes}
+   ${+RG_ANO<RG_VALE?`<div class="rg-exemplo">⚠️ <b>${RG_ANO} é só um exemplo.</b> O Ranking Geral, a Super Liga e a linha de corte valem a partir de ${RG_VALE}.</div>`:''}
    ${voce}
    ${lin.length?`<ol class="rg-lista">${h}</ol>`:'<p class="muted" style="padding:14px">Nenhum ponto neste ano ainda.</p>'}
    <div class="rg-regras"><p><b>⭐ Super Liga Resenha:</b> ao fim da última temporada do ano, os ${RG_SUPER} primeiros garantem vaga na Super Liga, disputada em um dia no mata-mata, com troféu para campeão e finalista.</p>

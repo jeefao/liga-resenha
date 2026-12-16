@@ -182,6 +182,7 @@ try {
   check('temporadas: lista a temporada em andamento', tt.includes('Temporada Teste') && tt.includes('Ver classificação e etapas'));
   check('ranking geral: inclui a temporada em andamento com os pontos de agora', await evP(() => { const g = rankingGeral(), t = PUB.temporadas.find((x) => x.status === 'andamento'); usarTemporada(t.id); const r = calcularRanking().linhas.filter((x) => x.etapas || x.total); T = null; TE = []; return g.length === r.length && r.every((x) => g.some((y) => y.id === x.id && y.pontos === x.total)); }));
   await evP(() => irSecaoPublica('geral'));
+  await evP(() => { document.querySelector('.rg-anos button').click(); });
   check('aba Ranking Geral mostra a tabela', await evP(() => document.querySelectorAll('.rg-p, .rg-linha').length > 1));
   await evP(() => irSecaoPublica('temporadas'));
   await evP(() => abrirTemporadaPublica(PUB.temporadas[0].id));

@@ -42,15 +42,18 @@ try {
   check('consulta: bloco Temporadas encerradas com as duas', t.includes('Temporadas encerradas') && t.includes('1ª Temporada 2026') && t.includes('2ª Temporada 2026'), t.slice(0, 900));
   // aba Ranking Geral
   await ev(() => irSecaoPublica('geral')); await espera(300);
+  check('ranking geral: começa fechado, só com os anos para escolher', await ev(() => !document.querySelector('.rg-linha') && [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join() === '2026' && document.querySelector('.ranking-geral').innerText.includes('Escolha o ano')));
+  await ev(() => document.querySelector('.rg-anos button').click()); await espera(200);
+  check('ranking geral: 2026 avisa que é só exemplo e vale a partir de 2027', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('2026 é só um exemplo') && document.querySelector('.rg-exemplo').innerText.includes('2027')));
   check('aba Ranking Geral depois de Relâmpagos, só com o ranking', (await ev(() => [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join())).includes('Relâmpagos,Ranking Geral') && !(await txt()).includes('Temporadas encerradas'));
   const linhasRG = () => ev(() => [...document.querySelectorAll('.rg-linha')].map((r) => r.dataset.pos + '|' + r.querySelector('.rg-nome').innerText + '|' + r.querySelector('.rg-pts').innerText).join(';'));
   check('ranking geral: lista simples, sem pódio, soma as temporadas do ano', !(await ev(() => !!document.querySelector('.rg-p, .rg-medalha'))) && (await linhasRG()) === '1|Ana Teste|83;2|Beto Antigo|60', await linhasRG());
   check('ranking geral: explica Super Liga (16) e linha de corte (40)', await ev(() => { const t = document.querySelector('.rg-regras').innerText; return t.includes('16 primeiros') && t.includes('41º para baixo'); }));
   await ev(() => { PUB.encerradas.find((t) => t.id === 'e1').inicio = '2025-01-10'; render(); }); await espera(200);
   check('ranking geral: separa por ano (abas 2026 e 2025, mais recente primeiro)', (await ev(() => [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join())) === '2026,2025');
-  await ev(() => { RG_ANO = '2025'; render(); }); await espera(200);
+  await ev(() => [...document.querySelectorAll('.rg-anos button')].find((b) => b.textContent === '2025').click()); await espera(200);
   const so25 = await linhasRG();
-  await ev(() => { PUB.encerradas.find((t) => t.id === 'e1').inicio = '2026-01-10'; RG_ANO = null; render(); }); await espera(200);
+  await ev(() => { PUB.encerradas.find((t) => t.id === 'e1').inicio = '2026-01-10'; RG_ANO = '2026'; render(); }); await espera(200);
   check('ranking geral: 2025 só com a temporada daquele ano', so25 && so25 !== '1|Ana Teste|83;2|Beto Antigo|60', so25);
   await ev(() => { const o = PUB.encerradas.find((t) => t.id === 'e1'), b = o.classificacao.linhas[0]; o.__bk = o.classificacao.linhas; o.classificacao.linhas = Array.from({ length: 45 }, (_, k) => ({ ...b, pos: k + 1, nome: 'Extra ' + (k + 1), atleta_id: null, pontos: 200 - k })); render(); }); await espera(200);
   check('ranking geral: faixa da Super Liga depois do 16º e linha de corte depois do 40º', await ev(() => { const l = [...document.querySelectorAll('.rg-lista > li')]; const iS = l.findIndex((x) => x.classList.contains('rg-div-super')), iC = l.findIndex((x) => x.classList.contains('rg-div-corte')); return iS === 16 && l[iS - 1].dataset.pos === '16' && l[iC - 1].dataset.pos === '40' && l[iC + 1].classList.contains('rg-fora') && l[0].classList.contains('rg-super'); }));

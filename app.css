@@ -348,3 +348,5 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .rg-div-corte{color:#fca5a5;background:rgba(248,113,113,.1);border:1px dashed rgba(248,113,113,.75)}
 .rg-regras{padding:14px 14px 16px;font-size:13px;display:flex;flex-direction:column;gap:8px;color:#cdd6e4}
 .rg-emp{color:#fca5a5;font-weight:700}
+.rg-escolha{padding:12px 14px 16px;text-align:center;font-size:13px}
+.rg-exemplo{margin:12px 12px 0;padding:10px 12px;border-radius:12px;font-size:13px;color:#fde68a;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.5)}
