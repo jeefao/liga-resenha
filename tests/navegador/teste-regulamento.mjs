@@ -70,8 +70,9 @@ try {
   const baixado = await ev(async () => { let n = null, o = null; const orig = baixarJSON; baixarJSON = (a, b) => { n = a; o = b; }; await exportarBackup(); baixarJSON = orig; return { n, formato: o && o.formato, regs: o && o.regulamentos.length }; });
   check('backup completo: baixa o arquivo com regulamento', /^liga-resenha-backup-completo-\d{4}-\d{2}-\d{2}\.json$/.test(baixado.n) && baixado.formato === 'liga-resenha-v6-backup' && baixado.regs === 1, JSON.stringify(baixado));
   await ev(() => sairDaTemporada()); await espera(400);
+  await ev(() => { DOBRAS.add('backup'); render(); }); await espera(100);
   t = await main();
-  check('início: mostra a data do último backup', t.includes('Backup completo') && t.includes('último feito neste aparelho em'), t.slice(-1500));
+  check('início: mostra a data do último backup', t.includes('Baixar backup completo') && /Último neste aparelho: \d{2}\/\d{2}/.test(t), t.slice(-1500));
 
   // ---- consulta: atleta aprovada
   await ev(() => localStorage.setItem('mock:sessao', 'nenhuma')); await page.reload(); await espera(200); await prepara();

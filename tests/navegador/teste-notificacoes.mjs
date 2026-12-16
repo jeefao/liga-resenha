@@ -51,8 +51,32 @@ try {
   await page.screenshot({ path: SAIDA + '/notificacoes.png', fullPage: true });
   await clica('Enviar para 1'); await espera(400);
   check('para um atleta: envia só para ele, título padrão', JSON.stringify(await ev(() => __db.manuais[1])) === JSON.stringify({ titulo: 'Liga Resenha', texto: 'Só pra você', destinos: ['ub'] }), JSON.stringify(await ev(() => __db.manuais)));
+  // lembretes salvos: salvar, usar, excluir
+  await ev(() => { NOTIF.modo = 'todos'; NOTIF.titulo = 'Pagamento'; NOTIF.texto = 'Pix até sexta'; render(); }); await espera(100);
+  await clica('Salvar como lembrete'); await espera(300);
+  await ev(() => { NOTIF.titulo = ''; NOTIF.texto = ''; DOBRAS.add('lembretes'); render(); }); await espera(100);
+  check('lembrete salvo aparece na lista', (await main()).includes('Lembretes salvos (1)') && (await ev(() => document.querySelector('.lemb-item').innerText)).includes('Pix até sexta'));
+  await ev(() => [...document.querySelectorAll('.lemb-item button')].find((b) => b.innerText === 'Usar').click()); await espera(200);
+  check('Usar coloca o lembrete na mensagem', (await ev(() => [document.getElementById('nt-titulo').value, document.getElementById('nt-texto').value].join('|'))) === 'Pagamento|Pix até sexta');
+  await ev(() => [...document.querySelectorAll('.lemb-item button')].find((b) => b.innerText === 'Excluir').click()); await espera(300);
+  check('Excluir tira o lembrete', (await main()).includes('Lembretes salvos (0)') && !(await ev(() => __db.lembretes.length)));
+  // inscritos em ligas abertas
+  await ev(() => {
+    const ag = new Date().toISOString(), base = { participantes: 16, versao: 1, temporada_id: null, etapa_numero: null, excluida_em: null, atualizado_em: ag, data: '2027-01-10' };
+    ['ua', 'ub'].forEach((u, k) => { __db.atletas['at' + u] = { id: 'at' + u, nome: ['Ana Lima', 'Bia Souza'][k], situacao: 'membro', versao: 1, atualizado_em: ag }; __db.acessos[u].atleta_id = 'at' + u; });
+    __db.ligas.lab = { ...base, id: 'lab', nome: 'Aberta', status: 'preparacao', etapa: 'cadastro', dados: { ids: ['atua', null] } };
+    __db.ligas.lfe = { ...base, id: 'lfe', nome: 'Fechada', status: 'finalizada', etapa: 'encerrada', dados: { ids: ['atub'] } };
+    carregarDestinatarios();
+  }); await espera(300);
+  await clica('Inscritos em ligas abertas'); await espera(200);
+  t = await main();
+  check('inscritos: só quem está em liga aberta (encerrada não conta)', t.includes('Inscritos em ligas abertas (1)') && t.includes('Ana Lima') && t.includes('Enviar para 1'), t.slice(0, 1200));
+  await ev(() => { NOTIF.texto = 'Etapa amanhã'; render(); });
+  await clica('Enviar para 1'); await espera(400);
+  check('inscritos: envia só para eles', JSON.stringify(await ev(() => __db.manuais.at(-1).destinos)) === '["ua"]');
+  await ev(() => { delete __db.ligas.lab; delete __db.ligas.lfe; __db.acessos.ua.atleta_id = null; __db.acessos.ub.atleta_id = null; NOTIF.modo = 'todos'; }); 
   // ninguém ativou: lista mostra todos e explica
-  await ev(() => { __db.push = {}; NOTIF.escolhidos.clear(); NOTIF.todos = true; NOTIF.busca = ''; carregarDestinatarios(); }); await espera(300);
+  await ev(() => { __db.push = {}; NOTIF.escolhidos.clear(); NOTIF.modo = 'todos'; NOTIF.busca = ''; carregarDestinatarios(); }); await espera(300);
   t = await main();
   check('ninguém ativou: Todos (3), todos recebem só no app', t.includes('Todos (3)') && t.includes('3 conta(s) não ativaram os avisos no celular'), t.slice(0, 900));
   await clica('Escolher atletas'); await espera(200);

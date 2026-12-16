@@ -39,10 +39,10 @@ try {
   let v = await vis();
   check('início: 3 relâmpagos visíveis e a temporada em andamento', JSON.stringify(v) === JSON.stringify(['Temporada Viva', 'Rel 0', 'Rel 1', 'Rel 2']), JSON.stringify(v));
   let t = await txt();
-  check('início: resto guardado em "Mais ligas relâmpago (2)" e "Outras temporadas (1)"', t.includes('Mais ligas relâmpago (2)') && t.includes('Outras temporadas (1)'), t.slice(0, 800));
+  check('início: resto guardado em "Mais ligas relâmpago (2)"; temporada encerrada em "Encerradas (1)" fechada', t.includes('Mais ligas relâmpago (2)') && await ev(() => { const d = [...document.querySelectorAll('details.mais-linhas')].find((x) => x.querySelector('summary').innerText === 'Encerradas (1)'); return !!d && !d.open && d.querySelector('.linha-tit').textContent === 'Temporada Velha'; }), t.slice(0, 800));
   await ev(() => { __db.ligas.r4.status = 'finalizada'; carregarLista(); }); await espera(500);
   t = await txt();
-  check('início: relâmpagos encerradas ficam em "Encerradas (1)", minimizadas', t.includes('Encerradas (1)') && await ev(() => { const d = [...document.querySelectorAll('details.mais-linhas')].find((x) => x.innerText.includes('Encerradas')); return !!d && !d.open && d.querySelector('.linha-tit').textContent === 'Rel 4'; }));
+  check('início: relâmpagos encerradas ficam em "Encerradas (1)", minimizadas', t.includes('Encerradas (1)') && await ev(() => { const d = [...document.querySelectorAll('details.mais-linhas')].find((x) => x.querySelector('summary').innerText.startsWith('Encerradas') && x.querySelector('.linha-tit').textContent === 'Rel 4'); return !!d && !d.open; }));
   await ev(() => { __db.ligas.r4.status = 'preparacao'; carregarLista(); }); await espera(500);
   check('início: ações extras no ⋯', await ev(() => { const m = document.querySelector('.linha-mais'); m.open = true; return m.innerText.includes('Duplicar') && m.innerText.includes('Lixeira'); }));
   await page.screenshot({ path: SAIDA + '/inicio-compacto.png', fullPage: true });

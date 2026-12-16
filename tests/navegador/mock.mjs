@@ -19,6 +19,14 @@ export const MOCK = () => {
     return { logado: true, admin: false, status: a.status, nome: t ? t.nome : a.nome_informado };
   };
   window.__db = db;
+  // listas que começam fechadas no app: nos testes antigos abrem sozinhas (window.__listasFechadas = true desliga)
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    for (const [f, k] of [['abrirAtletas', 'atletas'], ['abrirUsuarios', 'contas'], ['voltarInicio', 'backup']]) {
+      const o = window[f]; if (typeof o !== 'function') continue;
+      window[f] = (...a) => { if (!window.__listasFechadas) try { DOBRAS.add(k); } catch {} return o(...a); };
+    }
+    if (!window.__listasFechadas) try { DOBRAS.add('backup'); } catch {}
+  }, 0));
   const agora = () => new Date().toISOString();
   const resumo = (l) => ({ ok: true, ...l });
   const uuid = () => crypto.randomUUID();
@@ -248,9 +256,15 @@ export const MOCK = () => {
     avisos_limpar() { if (!atual) throw { message: 'acesso_negado' }; const l = ((db.leitura ||= {})[atual.id] ||= {}); l.lido = l.limpo = agora(); return { ok: true }; },
     push_destinatarios() {
       exigeAdmin();
-      return Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id).map((a) => ({ user_id: a.user_id, nome: (db.atletas[a.atleta_id] || {}).nome || a.nome_informado, com_aviso: Object.values(db.push || {}).some((x) => x.user_id === a.user_id) }))
+      return Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id).map((a) => ({ user_id: a.user_id, nome: (db.atletas[a.atleta_id] || {}).nome || a.nome_informado, com_aviso: Object.values(db.push || {}).some((x) => x.user_id === a.user_id), inscrito: !!a.atleta_id && Object.values(db.ligas).some((l) => !l.excluida_em && ['preparacao', 'andamento'].includes(l.status) && ((l.dados || {}).ids || []).includes(a.atleta_id)) }))
         .sort((x, y) => (y.com_aviso - x.com_aviso) || x.nome.localeCompare(y.nome));
     },
+    lembretes_listar() { exigeAdmin(); return [...(db.lembretes || [])].reverse(); },
+    lembrete_salvar(p) {
+      exigeAdmin(); const t = (p.p_texto || '').replace(/[ 	]+/g, ' ').trim(); if (!t) throw { message: 'texto_vazio' }; if (t.length > 300) throw { message: 'texto_longo' };
+      const x = { id: 'lb' + ((db.lembretes || []).length + 1) + Math.random().toString(36).slice(2, 6), titulo: (p.p_titulo || '').trim() || null, texto: t }; (db.lembretes ||= []).push(x); return x;
+    },
+    lembrete_excluir(p) { exigeAdmin(); const n = (db.lembretes || []).length; db.lembretes = (db.lembretes || []).filter((x) => x.id !== p.p_id); return { ok: db.lembretes.length < n }; },
     push_enviar_manual(p) {
       exigeAdmin(); const t = (p.p_texto || '').replace(/[ 	]+/g, ' ').trim(); if (!t) throw { message: 'texto_vazio' }; if (t.length > 300) throw { message: 'texto_longo' };
       const dest = Object.values(db.acessos).filter((a) => a.status === 'aprovado' && a.user_id !== atual.id && (!(p.p_destinos || []).length || p.p_destinos.includes(a.user_id))).map((a) => a.user_id);

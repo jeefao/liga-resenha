@@ -99,7 +99,7 @@ try {
     __db.acessos['u-b'] = { user_id: 'u-b', email: 'b@teste', nome_informado: 'Beto Bloq', atleta_id: null, status: 'bloqueado', criado_em: agora };
     __db.acessos['u-n'] = { user_id: 'u-n', email: 'n@teste', nome_informado: 'Nina Nova', atleta_id: null, status: 'pendente', criado_em: agora };
     voltarInicio(); abrirUsuarios(); }); await espera(600);
-  const contas = await page.evaluate(() => [...document.querySelectorAll('section')].find((x) => x.querySelector('h2') && x.querySelector('h2').innerText.startsWith('Contas')).innerText);
+  const contas = await page.evaluate(() => [...document.querySelectorAll('section')].find((x) => x.querySelector('summary') && x.querySelector('summary').innerText.startsWith('Contas')).innerText);
   check('contas em ordem alfabética', /Ajudante do Placar[\s\S]*Beto Bloq[\s\S]*Carla Convidada[\s\S]*Zuca Membro/.test(contas), contas);
   check('tags: ADM, Atleta, Convidado, Bloqueado e sem "Aprovado"', /Beto Bloq[\s\S]*Bloqueado/.test(contas) && /Carla Convidada[\s\S]*Convidado/.test(contas) && /Zuca Membro[\s\S]*Atleta/.test(contas) && contas.includes('ADM') && !contas.includes('Aprovado'), contas);
   check('cartão fechado não mostra e-mail', !contas.includes('z@teste'));

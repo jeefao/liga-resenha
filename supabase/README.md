@@ -62,6 +62,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    27. `supabase/migrations/20261129000015_premiacao_publica.sql` (Premiação da rodada relâmpago visível na página de consulta: colocação e valor)
    28. `supabase/migrations/20261130000001_caixa_avisos.sql` (Sino de avisos no app: avisos dos últimos 7 dias por conta, lidos e limpos; mensagens vão para todas as contas escolhidas)
    29. `supabase/migrations/20261202000001_pedido_senha_vence.sql` (Pedido de senha nova vence em 24 horas: vencido não pode ser aprovado e sai da fila)
+   30. `supabase/migrations/20261216000001_lembretes_inscritos.sql` (Notificações: lembretes salvos pelo dono e marca de quem está inscrito em liga aberta)
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.

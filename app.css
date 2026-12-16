@@ -382,3 +382,4 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .sl-ouro{background:linear-gradient(180deg,#f6d36b,#c9932a);color:#1a1405}.sl-prata{background:rgba(226,232,240,.14);border:1px solid rgba(226,232,240,.45)}
 .sl-numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px;padding-bottom:4px}
 .sl-numeros div{text-align:center;padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.04);font-size:11px;color:#a9b6cc}.sl-numeros b{display:block;font-size:20px;color:#fff}
+.lemb-lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}.lemb-item{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}.lemb-item p{margin-top:2px;white-space:pre-wrap}.lemb-item .panel-actions{margin-top:6px}

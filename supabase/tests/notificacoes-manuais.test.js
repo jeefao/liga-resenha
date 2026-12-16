@@ -26,8 +26,8 @@ describe('notificações escritas pelo dono', () => {
   it('lista as contas aprovadas, quem tem avisos primeiro', async () => {
     await preparar();
     expect(await dono('select public.push_destinatarios() as r')).toEqual([
-      { user_id: SUB, nome: 'Bia Teste', com_aviso: true },
-      { user_id: OUTRO, nome: 'Caio Teste', com_aviso: false },
+      { user_id: SUB, nome: 'Bia Teste', com_aviso: true, inscrito: false },
+      { user_id: OUTRO, nome: 'Caio Teste', com_aviso: false, inscrito: false },
     ]);
   });
 

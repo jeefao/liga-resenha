@@ -108,7 +108,7 @@ try {
 
   // 1. Tela Atletas a partir do início
   check('botão Atletas no início', (await txt()).includes('Atletas'), (await ev(() => view)) + ' | ' + (await txt()).slice(0, 200));
-  await ev(() => abrirAtletas()); await espera(200);
+  await ev(() => DOBRAS.add('atletas') && abrirAtletas()); await espera(200);
   check('tela atletas vazia', (await txt()).includes('Nenhum atleta cadastrado'));
   await ev(() => abrirAtletaForm(null)); await espera(100);
   await page.type('#afNome', '  José   Silva ');
@@ -186,7 +186,7 @@ try {
 
   // 4. Participações
   await ev(() => voltarInicio(true)); await espera(200);
-  await ev(() => abrirAtletas()); await espera(400);
+  await ev(() => DOBRAS.add('atletas') && abrirAtletas()); await espera(400);
   check('contagem de participações', await ev(() => { const id = atletas.find((a) => a.nome === 'Atleta C').id; return participacoes[id] === 2; }));
   // 5. Conflito ao editar atleta
   await ev(() => { const a = atletas.find((x) => x.nome === 'Extra Um'); __db.atletas[a.id].versao = 9; });

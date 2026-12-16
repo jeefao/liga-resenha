@@ -1,4 +1,4 @@
-const APP_VERSION='7.24.0';
+const APP_VERSION='7.25.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -680,30 +680,54 @@ async function limparCaixa(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carregarCaixa()});
 setInterval(()=>{if(document.visibilityState==='visible')carregarCaixa()},120000);
 // Notificações: o dono escreve a mensagem e escolhe para quem (todos, vários ou um)
-let NOTIF={lista:[],carregando:false,erro:null,titulo:'',texto:'',todos:true,escolhidos:new Set(),busca:'',msg:'',enviando:false};
-function abrirNotificacoes(){view='notificacoes';NOTIF.msg='';render();carregarDestinatarios()}
+let NOTIF={lista:[],carregando:false,erro:null,titulo:'',texto:'',modo:'todos',escolhidos:new Set(),busca:'',msg:'',enviando:false,lembretes:[],lembMsg:''};
+function abrirNotificacoes(){view='notificacoes';NOTIF.msg='';NOTIF.lembMsg='';render();carregarDestinatarios();carregarLembretes()}
+async function carregarLembretes(){
+  try{const {data,error}=await sb.rpc('lembretes_listar');if(error)throw error;NOTIF.lembretes=data||[]}
+  catch(e){NOTIF.lembMsg='Não foi possível carregar os lembretes: '+traduzErro(e)}
+  if(view==='notificacoes')render();
+}
+function usarLembrete(id){const x=NOTIF.lembretes.find(l=>l.id===id);if(!x)return;NOTIF.titulo=x.titulo||'';NOTIF.texto=x.texto;NOTIF.lembMsg='Lembrete colocado na mensagem. Confira e envie.';render()}
+async function salvarLembrete(){
+  const texto=NOTIF.texto.replace(/[ \t]+/g,' ').trim();if(!texto)return alert('Escreva o texto antes de salvar.');
+  NOTIF.lembMsg='Salvando…';render();
+  try{const {data,error}=await sb.rpc('lembrete_salvar',{p_titulo:NOTIF.titulo.trim()||null,p_texto:texto});if(error)throw error;NOTIF.lembretes=[data,...NOTIF.lembretes];NOTIF.lembMsg='Lembrete salvo.'}
+  catch(e){NOTIF.lembMsg='Não salvo: '+traduzErro(e)}
+  render();
+}
+async function excluirLembrete(id){
+  const x=NOTIF.lembretes.find(l=>l.id===id);if(!x||!confirm('Excluir este lembrete salvo?'))return;
+  try{const {error}=await sb.rpc('lembrete_excluir',{p_id:id});if(error)throw error;NOTIF.lembretes=NOTIF.lembretes.filter(l=>l.id!==id);NOTIF.lembMsg='Lembrete excluído.'}
+  catch(e){NOTIF.lembMsg='Não excluído: '+traduzErro(e)}
+  render();
+}
 async function carregarDestinatarios(){
   NOTIF.carregando=true;NOTIF.erro=null;
   try{const {data,error}=await sb.rpc('push_destinatarios');if(error)throw error;NOTIF.lista=data||[]}
   catch(e){NOTIF.erro='Não foi possível carregar os atletas: '+traduzErro(e)}
   NOTIF.carregando=false;if(view==='notificacoes')render();
 }
-const notifAlvos=()=>NOTIF.todos?NOTIF.lista:NOTIF.lista.filter(x=>NOTIF.escolhidos.has(x.user_id));
-function notifMarcar(uid,on){on?NOTIF.escolhidos.add(uid):NOTIF.escolhidos.delete(uid);NOTIF.todos=false;render()}
+const notifAlvos=()=>NOTIF.modo==='todos'?NOTIF.lista:NOTIF.modo==='inscritos'?NOTIF.lista.filter(x=>x.inscrito):NOTIF.lista.filter(x=>NOTIF.escolhidos.has(x.user_id));
+function notifMarcar(uid,on){on?NOTIF.escolhidos.add(uid):NOTIF.escolhidos.delete(uid);NOTIF.modo='escolher';render()}
 function renderNotificacoes(){
-  const com=NOTIF.lista.filter(x=>x.com_aviso),sem=NOTIF.lista.filter(x=>!x.com_aviso),n=notifAlvos().length;
+  const com=NOTIF.lista.filter(x=>x.com_aviso),sem=NOTIF.lista.filter(x=>!x.com_aviso),ins=NOTIF.lista.filter(x=>x.inscrito),n=notifAlvos().length;
   const b=normNome(NOTIF.busca||''),filtra=x=>!b||normNome(x.nome).includes(b);
   let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Notificações</h2>
-    <p class="muted">Escreva uma mensagem e escolha quem recebe. Todos recebem no 🔔 do app; no celular, só quem ativou os avisos.</p></section>`;
+    <p class="muted">Escreva uma mensagem (ou use um lembrete salvo) e escolha quem recebe. Todos recebem no 🔔 do app; no celular, só quem ativou os avisos.</p></section>`;
   if(NOTIF.erro)return h+`<section class="tie-card tie-pending"><p class="muted">${esc(NOTIF.erro)}</p><div class="panel-actions"><button class="secondary" onclick="carregarDestinatarios()">Tentar de novo</button></div></section>`;
   if(NOTIF.carregando&&!NOTIF.lista.length)return h+'<section><p class="muted">Carregando…</p></section>';
   h+=`<section><h3>Mensagem</h3>
     <label style="margin-top:8px">Título (opcional)<input id="nt-titulo" maxlength="60" placeholder="Liga Resenha" value="${esc(NOTIF.titulo)}" oninput="NOTIF.titulo=this.value"></label>
     <label style="margin-top:8px">Texto<textarea id="nt-texto" rows="4" maxlength="300" placeholder="Ex.: Etapa de sábado confirmada, chegar às 8h." oninput="NOTIF.texto=this.value;$('nt-conta').textContent=this.value.length+'/300'">${esc(NOTIF.texto)}</textarea></label>
-    <p class="muted" id="nt-conta" style="text-align:right">${NOTIF.texto.length}/300</p></section>`;
+    <p class="muted" id="nt-conta" style="text-align:right">${NOTIF.texto.length}/300</p>
+    <div class="panel-actions"><button class="secondary mini" onclick="salvarLembrete()">💾 Salvar como lembrete</button></div></section>`;
+  h+=`<section><details class="mais-linhas"${dobra('lembretes')}><summary><b>Lembretes salvos (${NOTIF.lembretes.length})</b></summary>
+    <p class="muted" style="margin-top:6px">Escolha um pronto para colocar na mensagem, ou escreva um novo acima e toque em Salvar como lembrete.</p>
+    ${NOTIF.lembretes.length?`<div class="lemb-lista">${NOTIF.lembretes.map(x=>`<div class="lemb-item"><div>${x.titulo?`<b>${esc(x.titulo)}</b>`:''}<p>${esc(x.texto)}</p></div><div class="panel-actions"><button class="mini" onclick="usarLembrete('${x.id}')">Usar</button><button class="ghost mini" onclick="excluirLembrete('${x.id}')">Excluir</button></div></div>`).join('')}</div>`:'<p class="muted" style="margin-top:8px">Nenhum lembrete salvo ainda.</p>'}
+    </details>${NOTIF.lembMsg?`<p class="muted" role="status" style="margin-top:6px">${esc(NOTIF.lembMsg)}</p>`:''}</section>`;
   h+=`<section><h3>Para quem</h3>
-    <div class="seg" style="margin-top:8px"><button class="${NOTIF.todos?'on':''}" onclick="NOTIF.todos=true;render()">Todos (${NOTIF.lista.length})</button><button class="${NOTIF.todos?'':'on'}" onclick="NOTIF.todos=false;render()">Escolher atletas</button></div>
-    ${NOTIF.todos?`<p class="muted" style="margin-top:8px">Vai para as ${NOTIF.lista.length} conta(s) aprovada(s): ${com.length} também no celular.</p>`:`
+    <div class="seg" style="margin-top:8px"><button class="${NOTIF.modo==='todos'?'on':''}" onclick="NOTIF.modo='todos';render()">Todos (${NOTIF.lista.length})</button><button class="${NOTIF.modo==='inscritos'?'on':''}" onclick="NOTIF.modo='inscritos';render()">Inscritos em ligas abertas (${ins.length})</button><button class="${NOTIF.modo==='escolher'?'on':''}" onclick="NOTIF.modo='escolher';render()">Escolher atletas</button></div>
+    ${NOTIF.modo==='todos'?`<p class="muted" style="margin-top:8px">Vai para as ${NOTIF.lista.length} conta(s) aprovada(s): ${com.length} também no celular.</p>`:NOTIF.modo==='inscritos'?`<p class="muted" style="margin-top:8px">Só quem está inscrito numa liga relâmpago ou etapa de temporada aberta (inscrições ou em andamento). Não vai para ligas encerradas nem para quem não se inscreveu.</p>${ins.length?`<p style="margin-top:6px">${ins.map(x=>esc(x.nome)).join(', ')}</p>`:'<p class="muted" style="margin-top:6px">Ninguém inscrito em liga aberta agora.</p>'}`:`
     <input style="margin-top:10px" placeholder="Buscar atleta" value="${esc(NOTIF.busca)}" oninput="NOTIF.busca=this.value;const p=this.selectionStart;render();const i=$('nt-busca');if(i){i.focus();i.setSelectionRange(p,p)}" id="nt-busca">
     <div class="notif-lista">${NOTIF.lista.filter(filtra).map(x=>`<label class="notif-item${x.com_aviso?'':' sem-aviso'}"><input type="checkbox" ${NOTIF.escolhidos.has(x.user_id)?'checked':''} onchange="notifMarcar('${x.user_id}',this.checked)"> <span>${esc(x.nome)}${x.com_aviso?'':' <small class="muted">(só no app)</small>'}</span></label>`).join('')||'<p class="muted">Ninguém encontrado.</p>'}</div>
     <div class="panel-actions"><button class="ghost mini" onclick="NOTIF.lista.forEach(x=>NOTIF.escolhidos.add(x.user_id));render()">Marcar todos</button><button class="ghost mini" onclick="NOTIF.escolhidos.clear();render()">Limpar</button></div>`}
@@ -719,7 +743,7 @@ async function enviarNotificacao(){
   if(!confirm(`Enviar a notificação para ${alvos.length} atleta(s)?`))return;
   NOTIF.enviando=true;NOTIF.msg='Enviando…';render();
   try{
-    const {data,error}=await sb.rpc('push_enviar_manual',{p_titulo:NOTIF.titulo.trim()||null,p_texto:texto,p_destinos:NOTIF.todos?null:alvos.map(x=>x.user_id)});
+    const {data,error}=await sb.rpc('push_enviar_manual',{p_titulo:NOTIF.titulo.trim()||null,p_texto:texto,p_destinos:NOTIF.modo==='todos'?null:alvos.map(x=>x.user_id)});
     if(error)throw error;
     NOTIF.msg=data.enviados?`Notificação enviada para ${data.enviados} atleta(s) no app${data.no_celular?` (${data.no_celular} também no celular)`:''}.`:'Nenhuma conta aprovada entre os escolhidos; nada foi enviado.';
     if(data.enviados){NOTIF.texto='';NOTIF.titulo=''}
@@ -823,15 +847,15 @@ async function salvarAdmin(uid){
 function renderUsuarios(){
   const az=(x,y)=>nomeConta(x).localeCompare(nomeConta(y),'pt-BR',{sensitivity:'base'});
   const pend=acessos.filter(precisaAtencao).sort(az),outros=acessos.filter(a=>!precisaAtencao(a)).sort(az);
-  let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Usuários do app</h2>
+  let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Usuários do app</h2></section>`;
+  const fim=`<section><h3>Sobre as contas</h3>
    <p class="muted">Atletas que criaram conta no app. Só os aprovados veem a página de consulta. As senhas não ficam visíveis (o servidor guarda só uma versão embaralhada); quem esquecer pede uma senha nova no app e ela aparece aqui para você aprovar (ou defina uma senha provisória).</p>
-   <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button><button class="secondary" onclick="carregarAcessos()">↻ Atualizar</button></div></section>`;
-  h+=renderAvisos();
-  if(acessosInfo.erro)return h+`<section class="tie-card tie-pending"><b>Não foi possível carregar</b><p class="muted" style="margin-top:6px">${esc(acessosInfo.erro)}</p></section>`;
-  if(acessosInfo.carregando&&!acessos.length)return h+'<section><p class="muted">Carregando…</p></section>';
+   <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button><button class="secondary" onclick="carregarAcessos()">↻ Atualizar</button></div></section>`+renderAvisos();
+  if(acessosInfo.erro)return h+`<section class="tie-card tie-pending"><b>Não foi possível carregar</b><p class="muted" style="margin-top:6px">${esc(acessosInfo.erro)}</p></section>`+fim;
+  if(acessosInfo.carregando&&!acessos.length)return h+'<section><p class="muted">Carregando…</p></section>'+fim;
   h+=`<section><h2>Aguardando aprovação (${pend.length})</h2>${pend.length?'<div class="ligas-list">'+pend.map(cartaoAcesso).join('')+'</div>':'<p class="muted">Nenhum pedido novo.</p>'}</section>`;
-  h+=`<section><h2>Contas (${outros.length})</h2>${outros.length?'<div class="ligas-list">'+outros.map(cartaoAcesso).join('')+'</div>':'<p class="muted">Nenhuma conta ainda.</p>'}</section>`;
-  return h;
+  h+=`<section><details class="mais-linhas"${dobra('contas')}><summary><b>Contas (${outros.length})</b></summary>${outros.length?'<div class="ligas-list">'+outros.map(cartaoAcesso).join('')+'</div>':'<p class="muted">Nenhuma conta ainda.</p>'}</details></section>`;
+  return h+fim;
 }
 
 /* ---------- Minhas Ligas ---------- */
@@ -889,18 +913,18 @@ function renderInicio(){
    <p style="margin-top:6px">${antiga.d.names.length} atletas • ${esc(statusText(antiga.d))} • ${esc(antiga.d.names.slice(0,4).filter(Boolean).join(', '))}${antiga.d.names.filter(Boolean).length>4?'…':''}</p>
    <p class="muted" style="margin-top:6px">Ela continua guardada aqui. Você pode importá-la como uma nova liga online.</p>
    <div class="panel-actions"><button onclick="importarAntiga()">Importar como nova liga</button><button class="secondary" onclick="baixarAntiga()">Baixar backup</button><button class="ghost" onclick="ocultarAntiga()">Ocultar aviso</button></div></section>`;
-  const tVer=tAtivas.filter(t=>t.status==='andamento'),tVerF=tVer.length?tVer:tAtivas.slice(0,1),tOutras=tAtivas.filter(t=>!tVerF.includes(t));
-  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Temporadas</h2><button class="secondary" onclick="view='nova-temporada';render()">+ Nova temporada</button></div>${tAtivas.length?linhas(tVerF.map(linhaTemporada)):'<p class="muted" style="margin-top:8px">Nenhuma temporada ainda.</p>'}${maisLinhas('Outras temporadas',tOutras.map(linhaTemporada))}${maisLinhas('Temporadas arquivadas',tArquivadas.map(linhaTemporada))}</section>`;
+  const tAbertas=tAtivas.filter(t=>t.status!=='encerrada'),tEnc=tAtivas.filter(t=>t.status==='encerrada');
+  h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Temporadas</h2><button class="secondary" onclick="view='nova-temporada';render()">+ Nova temporada</button></div>${tAbertas.length?linhas(tAbertas.slice(0,3).map(linhaTemporada)):tAtivas.length?'<p class="muted" style="margin-top:8px">Nenhuma temporada aberta.</p>':'<p class="muted" style="margin-top:8px">Nenhuma temporada ainda.</p>'}${maisLinhas('Outras temporadas',tAbertas.slice(3).map(linhaTemporada))}${maisLinhas('Encerradas',tEnc.map(linhaTemporada))}${maisLinhas('Temporadas arquivadas',tArquivadas.map(linhaTemporada))}</section>`;
   const RVER=3,abertas=ativas.filter(x=>!ligaEncerrada(x)),encerradasR=ativas.filter(ligaEncerrada);
   h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ligas relâmpago</h2><button class="secondary" onclick="view='nova';render()">+ Nova liga relâmpago</button></div>${listaInfo.carregando&&!lista.length?'<p class="muted" style="margin-top:8px">Carregando…</p>':abertas.length?linhas(abertas.slice(0,RVER).map(linhaLiga)):ativas.length?'<p class="muted" style="margin-top:8px">Nenhuma liga aberta.</p>':listaInfo.origem==='cache'?'<p class="muted" style="margin-top:8px">Nenhuma liga guardada neste aparelho.</p>':'<p class="muted" style="margin-top:8px">Nenhuma liga ainda.</p>'}${maisLinhas('Mais ligas relâmpago',abertas.slice(RVER).map(linhaLiga))}${maisLinhas('Encerradas',encerradasR.map(linhaLiga))}${maisLinhas('Arquivadas',arquivadas.map(linhaLiga))}</section>`;
-  h+=`<section><h3>Backups</h3><p class="muted" style="margin-top:6px">Exporte todas as ligas num arquivo. A importação sempre cria ligas novas e nunca altera as existentes.</p>
-   ${ehDono()?`<p style="margin-top:8px"><b>Backup completo</b> (ligas, temporadas, regulamentos, atletas e finanças): ${ultimoBackup()?'último feito neste aparelho em '+fmtDataHora(ultimoBackup()):'<span class="pg-falta chip">nunca feito neste aparelho</span>'}. Faça um por mês e guarde o arquivo fora do celular (e-mail, Drive ou computador).</p>`:''}
-   <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar todas as ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></section>`;
   h+=`<section><details ${mostrarLixeira?'open':''} ontoggle="mostrarLixeira=this.open"><summary><b>Lixeira (${lixeira.length})</b></summary>${lixeira.length?lixeira.map(x=>`<div class="liga-card" style="margin-top:10px"><h3>${esc(x.nome)}</h3><p class="muted">${x.etapa_numero?'Etapa '+x.etapa_numero+' de temporada • ':''}${fmtData(x.data)} • ${x.participantes} atletas • na lixeira desde ${fmtDataHora(x.excluida_em)}</p><div class="panel-actions"><button class="secondary" onclick="retirarDaLixeira('${x.id}')">Retirar da lixeira</button><button class="danger" onclick="apagarDeVez('${x.id}')">Apagar de vez</button></div></div>`).join('')+`<div class="panel-actions" style="margin-top:14px"><button class="danger" onclick="esvaziarLixeira()">ESVAZIAR LIXEIRA (${lixeira.length})</button></div><p class="muted" style="margin-top:6px">Apagar de vez não tem volta. Antes, o app baixa um arquivo de backup das ligas apagadas.</p>`:'<p class="muted" style="margin-top:8px">Vazia.</p>'}</details></section>`;
   if(ehDono())h+=`<section><details ${histApp.aberto?'open':''} ontoggle="abrirHistApp(this.open)"><summary><b>Histórico do app</b></summary>
     <p class="muted" style="margin-top:8px">Tudo o que acontece no app: ligas, temporadas, atletas, contas, financeiro e visitas, com quem fez e quando. Ações repetidas em poucos minutos aparecem juntas.</p>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${HIST_AREAS.map(([k,t])=>`<button class="${histApp.area===k?'':'secondary'}" style="padding:6px 10px" onclick="filtrarHistApp('${k}')">${t}</button>`).join('')}</div>
     <div style="margin-top:10px">${histItens(histApp,'maisHistApp()')}</div></details></section>`;
+  h+=`<section><details class="mais-linhas"${dobra('backup')}><summary><b>Backups</b>${ehDono()&&!ultimoBackup()?' <span class="pg-falta chip">nunca feito</span>':''}</summary>
+   <p class="muted" style="margin-top:8px">${ehDono()?`Faça um por mês e guarde fora do celular. Último neste aparelho: ${ultimoBackup()?fmtDataHora(ultimoBackup()):'nunca'}.`:'Exporte as ligas num arquivo.'} Importar sempre cria ligas novas.</p>
+   <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></details></section>`;
   h+=`<p class="muted" style="text-align:center;margin-top:14px">${usuario&&usuario.email?'Conectado como '+esc(usuario.email)+' • ':''}<a href="#" onclick="sair();return false">Sair</a></p>`;
   return h;
 }
@@ -991,10 +1015,10 @@ function renderAtletas(){
    <p class="muted">${atletas.length} cadastrado(s) • ${ativos} ativo(s). Ninguém é apagado: quem deixa de jogar fica como inativo e o histórico continua.</p>
    <div class="panel-actions"><button onclick="abrirAtletaForm(null)">NOVO ATLETA</button></div></section>`;
   if(atletasInfo.origem==='cache')h+=`<section class="tie-card tie-pending"><b>Sem conexão com o servidor</b><p class="muted" style="margin-top:6px">${atletasInfo.em?'Mostrando o cadastro guardado neste aparelho em '+fmtDataHora(atletasInfo.em)+'.':'Nenhum cadastro guardado neste aparelho.'} (${esc(atletasInfo.erro)})</p><div class="panel-actions"><button class="secondary" onclick="carregarAtletas()">Tentar novamente</button></div></section>`;
-  h+=`<section><div class="form-grid">
+  h+=`<section><details class="mais-linhas"${dobra('atletas')}><summary><b>Lista de atletas (${atletas.length})</b></summary><div class="form-grid" style="margin-top:10px">
    <label>Buscar<input id="atlBusca" value="${esc(atlFiltro.busca)}" placeholder="Nome ou apelido" oninput="atlFiltro.busca=this.value;$('atlLista').innerHTML=listaAtletasHtml()"></label>
    <label>Mostrar<select onchange="atlFiltro.situacao=this.value;$('atlLista').innerHTML=listaAtletasHtml()">${[['ativos','Ativos (membros e convidados)'],['membro','Membros'],['convidado','Convidados'],['inativo','Inativos'],['todos','Todos']].map(([v,t])=>`<option value="${v}" ${atlFiltro.situacao===v?'selected':''}>${t}</option>`).join('')}</select></label>
-   </div><div id="atlLista" style="margin-top:12px">${listaAtletasHtml()}</div></section>`;
+   </div><div id="atlLista" style="margin-top:12px">${listaAtletasHtml()}</div></details></section>`;
   return h;
 }
 async function apagarAtleta(id){
@@ -1673,11 +1697,11 @@ function blocoSuperLiga(){
     <div class="sl-chave">
      <div class="sl-semi"><div class="sl-tit">Semifinal 1</div>${dupla('Dupla 1','1º e 2º melhores primeiros')}<div class="sl-x">contra</div>${dupla('Dupla 4','3º e 4º melhores segundos')}</div>
      <div class="sl-semi"><div class="sl-tit">Semifinal 2</div>${dupla('Dupla 2','3º e 4º melhores primeiros')}<div class="sl-x">contra</div>${dupla('Dupla 3','1º e 2º melhores segundos')}</div>
-     <div class="sl-fim"><div class="sl-final"><div class="sl-tit">Final</div>quem vence as semifinais</div><div class="sl-terceiro"><div class="sl-tit">Disputa de 3º lugar</div>quem perde as semifinais</div></div>
+     <div class="sl-final"><div class="sl-tit">Final</div>as duplas que vencem as semifinais</div>
     </div></div>
    <div class="sl-bloco"><h3>Premiação</h3>
     <div class="sl-premios"><div class="sl-ouro">🏆<b>Campeões</b><span>troféu</span></div><div class="sl-prata">🥈<b>Finalistas</b><span>troféu</span></div></div></div>
-   <div class="sl-numeros"><div><b>16</b>atletas</div><div><b>1</b>dia</div><div><b>16</b>jogos</div><div><b>3 a 5</b>jogos por atleta</div></div>
+   <div class="sl-numeros"><div><b>16</b>atletas</div><div><b>1</b>dia</div><div><b>15</b>jogos</div><div><b>3 a 5</b>jogos por atleta</div></div>
   </section>`;
 }
 function renderTemporadasPublicas(){
@@ -1738,7 +1762,9 @@ function renderEtapasPublicas(){
   return h+'</section>';
 }
 function renderRelampagosPublicas(){
-  return `<section><h2>Ligas relâmpago</h2><p class="muted">Fora do ranking das temporadas.</p>${PUB.relampagos.length?porProximidade(PUB.relampagos).map(l=>cartaoLigaPublica(l,'')).join(''):'<p class="muted" style="margin-top:10px">Nenhuma liga relâmpago no momento.</p>'}</section>`;
+  const todas=porProximidade(PUB.relampagos),ab=todas.filter(l=>!ligaEncerrada(l)),enc=todas.filter(ligaEncerrada);
+  return `<section><h2>Ligas relâmpago</h2><p class="muted">Fora do ranking das temporadas.</p>${ab.length?ab.map(l=>cartaoLigaPublica(l,'')).join(''):'<p class="muted" style="margin-top:10px">Nenhuma liga relâmpago aberta no momento.</p>'}
+   ${enc.length?`<details class="mais-linhas"${dobra('relenc')}><summary><b>Encerradas (${enc.length})</b></summary>${enc.map(l=>cartaoLigaPublica(l,'')).join('')}</details>`:''}</section>`;
 }
 const pubTabs=['Painel','Grupos','Jogos','Classificação','Chave'];
 function abrirEtapaPublica(id,daRodada=false){
