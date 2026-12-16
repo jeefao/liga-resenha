@@ -42,6 +42,10 @@ try {
   check('consulta: bloco Temporadas encerradas com as duas', t.includes('Temporadas encerradas') && t.includes('1ª Temporada 2026') && t.includes('2ª Temporada 2026'), t.slice(0, 900));
   // aba Ranking Geral
   await ev(() => irSecaoPublica('geral')); await espera(300);
+  await ev(() => irSecaoPublica('superliga')); await espera(300);
+  check('aba Super Liga depois de Ranking Geral, explica vaga, grupos, mata-mata e troféus', await ev(() => { const abas = [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join(); const t = document.querySelector('.super-liga').innerText; return abas.includes('Ranking Geral,Super Liga') && t.includes('16 primeiros') && document.querySelectorAll('.sl-grupo').length === 4 && document.querySelector('.sl-grupo').innerText.includes('1º') && t.includes('Semifinal 1') && t.includes('Disputa de 3º lugar') && t.includes('Campeões') && t.includes('Finalistas'); }));
+  await (await page.$('.super-liga')).screenshot({ path: SAIDA + '/super-liga.png' });
+  await ev(() => irSecaoPublica('geral')); await espera(300);
   check('ranking geral: começa fechado, só com os anos para escolher', await ev(() => !document.querySelector('.rg-linha') && [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join() === '2026' && document.querySelector('.ranking-geral').innerText.includes('Escolha o ano')));
   await ev(() => document.querySelector('.rg-anos button').click()); await espera(200);
   check('ranking geral: 2026 avisa que é só exemplo e vale a partir de 2027', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('2026 é só um exemplo') && document.querySelector('.rg-exemplo').innerText.includes('2027')));

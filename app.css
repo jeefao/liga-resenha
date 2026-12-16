@@ -350,3 +350,35 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .rg-emp{color:#fca5a5;font-weight:700}
 .rg-escolha{padding:12px 14px 16px;text-align:center;font-size:13px}
 .rg-exemplo{margin:12px 12px 0;padding:10px 12px;border-radius:12px;font-size:13px;color:#fde68a;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.5)}
+
+/* Super Liga: explicação para os atletas */
+.super-liga{padding:0;overflow:hidden;background:linear-gradient(180deg,#13244a 0%,#0b1730 60%,#0a1428 100%);border-color:rgba(244,200,90,.35)}
+.sl-hero{text-align:center;padding:24px 16px 14px;background:radial-gradient(420px 200px at 50% -10%,rgba(244,200,90,.35),transparent 70%)}
+.sl-trofeu{font-size:44px;line-height:1}
+.sl-hero h2{font-size:28px;line-height:1.1;margin:6px 0 4px;font-weight:900;background:linear-gradient(180deg,#fff3c4,#f4c85a 55%,#c9932a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sl-hero p{color:#cdd6e4;font-size:14px}.sl-quando{margin-top:6px;display:inline-block;padding:4px 12px;border-radius:99px;background:rgba(244,200,90,.15);color:#f4c85a!important;font-weight:700}
+.sl-bloco{margin:12px 12px 0;padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px;font-size:14px;color:#dbe3ef}
+.sl-bloco h3{font-size:17px;color:#f4c85a}
+.sl-bloco .pub{align-self:flex-start}
+.sl-obs{font-size:13px;color:#a9b6cc}
+.sl-grupos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sl-grupo{padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(244,200,90,.25)}
+.sl-grupo h4{text-align:center;font-size:15px;margin-bottom:6px}
+.sl-at{display:flex;align-items:center;gap:8px;font-size:12px;color:#a9b6cc;padding:4px 6px;border-radius:8px;margin-top:4px}
+.sl-cab{outline:1px solid #f4c85a;color:#f4c85a;font-weight:700}
+.sl-pote{min-width:36px;text-align:center;font-weight:800;font-size:12px;padding:2px 6px;border-radius:99px}
+.sl-p1{background:#f4c85a;color:#1a1405}.sl-p2{background:#93c5fd;color:#0b1730}.sl-p3{background:#86efac;color:#06210f}.sl-p4{background:#e2e8f0;color:#0b1730}
+.sl-chave{display:flex;flex-direction:column;gap:10px}
+.sl-semi{border-left:3px solid #f4c85a;padding-left:10px;display:flex;flex-direction:column;gap:4px}
+.sl-tit{font-size:12px;font-weight:800;color:#f4c85a;text-transform:none}
+.sl-dupla{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);display:flex;flex-direction:column}.sl-dupla span{font-size:12px;color:#a9b6cc}
+.sl-x{font-size:11px;color:#8f9db4;padding-left:10px}
+.sl-fim{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sl-final,.sl-terceiro{padding:10px;border-radius:10px;text-align:center;font-size:13px;background:rgba(244,200,90,.1);border:1px solid rgba(244,200,90,.5)}
+.sl-terceiro{background:rgba(224,154,98,.1);border-color:rgba(224,154,98,.5)}.sl-terceiro .sl-tit{color:#e8a877}
+.sl-premios{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sl-premios>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:12px;font-size:26px}
+.sl-premios b{font-size:15px}.sl-premios span{font-size:12px;opacity:.85}
+.sl-ouro{background:linear-gradient(180deg,#f6d36b,#c9932a);color:#1a1405}.sl-prata{background:rgba(226,232,240,.14);border:1px solid rgba(226,232,240,.45)}
+.sl-numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px;padding-bottom:4px}
+.sl-numeros div{text-align:center;padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.04);font-size:11px;color:#a9b6cc}.sl-numeros b{display:block;font-size:20px;color:#fff}

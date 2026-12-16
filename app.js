@@ -1,4 +1,4 @@
-const APP_VERSION='7.23.1';
+const APP_VERSION='7.24.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1473,7 +1473,7 @@ const emConsulta=()=>view.startsWith('publica');
 let PUB={temporadas:[],etapas:[],atletas:[],relampagos:[]},pSec='inicio',pTab='Ranking',pInfo={},pOrigem=null;
 // PROX: próxima liga/etapa; PSIT: situação do atleta da conta nela (minha_situacao); pAtleta: painel aberto
 let PROX=null,PSIT=null,pAtleta=null;
-const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos'],['geral','Ranking Geral']];
+const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos'],['geral','Ranking Geral'],['superliga','Super Liga']];
 async function abrirConsulta(){
   view='carregando';render();
   try{
@@ -1652,6 +1652,33 @@ function blocoRankingGeral(){
    <div class="rg-regras"><p><b>⭐ Super Liga Resenha:</b> ao fim da última temporada do ano, os ${RG_SUPER} primeiros garantem vaga na Super Liga, disputada em um dia no mata-mata, com troféu para campeão e finalista.</p>
    <p><b>✂️ Linha de corte:</b> ao fim de cada temporada, os ${RG_CORTE} primeiros seguem no grupo oficial. Do ${RG_CORTE+1}º para baixo sai do grupo e pode jogar como convidado, conforme o regulamento.</p>
    <p class="muted">Pontos: soma das temporadas do ano (a atual entra com os pontos de agora). Empate: mais vitórias, depois maior saldo, mais etapas jogadas e maior pontuação numa etapa; se continuar empatado, decisão manual.</p></div></section>`;
+}
+function blocoSuperLiga(){
+  const pote=n=>n<=4?1:n<=8?2:n<=12?3:4;
+  const grupos=['A','B','C','D'].map((g,i)=>`<div class="sl-grupo"><h4>Grupo ${g}</h4>${[i+1,i+5,i+9,i+13].map((n,k)=>`<div class="sl-at${k?'':' sl-cab'}"><span class="sl-pote sl-p${pote(n)}">${n}º</span>${k?'do ranking':'cabeça de chave'}</div>`).join('')}</div>`).join('');
+  const dupla=(t,d)=>`<div class="sl-dupla"><b>${t}</b><span>${d}</span></div>`;
+  return `<section class="super-liga">
+   <div class="sl-hero"><div class="sl-trofeu">🏆</div><h2>SUPER LIGA RESENHA</h2><p>O torneio dos 16 melhores do ano</p><p class="sl-quando">Primeira edição: fim de ${RG_VALE}</p></div>
+   <div class="sl-bloco"><h3>Como garantir a vaga</h3>
+    <p>Jogue as temporadas do ano e some pontos no <b>Ranking Geral</b>. Quando acabar a última temporada do ano, os <b>16 primeiros</b> do ranking estão na Super Liga.</p>
+    <button class="secondary pub mini" onclick="irSecaoPublica('geral')">Ver o Ranking Geral</button></div>
+   <div class="sl-bloco"><h3>1. Grupos</h3>
+    <p>São 4 grupos de 4 atletas. Os 4 melhores do ranking são os <b>cabeças de chave</b>, um em cada grupo. Depois entram o 5º ao 8º, um em cada grupo, e assim por diante.</p>
+    <div class="sl-grupos">${grupos}</div>
+    <p class="sl-obs">Cada atleta joga 3 jogos no grupo, trocando de parceiro, como num dia normal de liga.</p></div>
+   <div class="sl-bloco"><h3>2. Quem passa</h3>
+    <p>Os <b>2 melhores de cada grupo</b> seguem para o mata-mata: 4 primeiros colocados e 4 segundos colocados.</p>
+    <p class="sl-obs">As duplas são formadas como na liga: os melhores primeiros jogam juntos, depois os segundos.</p></div>
+   <div class="sl-bloco"><h3>3. Mata-mata</h3>
+    <div class="sl-chave">
+     <div class="sl-semi"><div class="sl-tit">Semifinal 1</div>${dupla('Dupla 1','1º e 2º melhores primeiros')}<div class="sl-x">contra</div>${dupla('Dupla 4','3º e 4º melhores segundos')}</div>
+     <div class="sl-semi"><div class="sl-tit">Semifinal 2</div>${dupla('Dupla 2','3º e 4º melhores primeiros')}<div class="sl-x">contra</div>${dupla('Dupla 3','1º e 2º melhores segundos')}</div>
+     <div class="sl-fim"><div class="sl-final"><div class="sl-tit">Final</div>quem vence as semifinais</div><div class="sl-terceiro"><div class="sl-tit">Disputa de 3º lugar</div>quem perde as semifinais</div></div>
+    </div></div>
+   <div class="sl-bloco"><h3>Premiação</h3>
+    <div class="sl-premios"><div class="sl-ouro">🏆<b>Campeões</b><span>troféu</span></div><div class="sl-prata">🥈<b>Finalistas</b><span>troféu</span></div></div></div>
+   <div class="sl-numeros"><div><b>16</b>atletas</div><div><b>1</b>dia</div><div><b>16</b>jogos</div><div><b>3 a 5</b>jogos por atleta</div></div>
+  </section>`;
 }
 function renderTemporadasPublicas(){
   const enc=new Set(encLista().map(t=>t.id)),ativas=PUB.temporadas.filter(t=>!enc.has(t.id));
@@ -3712,7 +3739,7 @@ function render(){
   if(view==='publica-vazia')h=`<section><h2>Liga Resenha</h2><p class="muted" style="margin-top:6px">${pInfo.erro?'Não foi possível carregar: '+esc(pInfo.erro):'Nenhuma temporada ou liga relâmpago para consultar no momento.'}</p><div class="panel-actions"><button class="pub" onclick="abrirConsulta()">Tentar de novo</button></div></section>`;
   if(view==='publica'){
     $('lifecycle').innerHTML=cabecalhoPublico();$('nav').style.display='none';$('nav').innerHTML='';
-    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='geral'?blocoRankingGeral():pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
+    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='geral'?blocoRankingGeral():pSec==='superliga'?blocoSuperLiga():pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
   }
   if(view==='publica-temporada'){
     $('lifecycle').innerHTML=cabecalhoPublico(subCabecalho('Temporadas',esc(T.nome),`${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${T_STATUS[T.status]||esc(T.status)}`));
