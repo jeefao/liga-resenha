@@ -383,3 +383,9 @@ button.linha-abrir{flex:1;min-width:0;display:flex;flex-direction:column;align-i
 .sl-numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px;padding-bottom:4px}
 .sl-numeros div{text-align:center;padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.04);font-size:11px;color:#a9b6cc}.sl-numeros b{display:block;font-size:20px;color:#fff}
 .lemb-lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}.lemb-item{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}.lemb-item p{margin-top:2px;white-space:pre-wrap}.lemb-item .panel-actions{margin-top:6px}
+/* iPhone com ilha/notch: o app instalado ocupa a tela toda (status bar transparente),
+   então o conteúdo começa abaixo do relógio e uma faixa escura cobre essa área ao rolar */
+body{padding-top:calc(14px + env(safe-area-inset-top,0px));padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px));padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#07111f;z-index:55;pointer-events:none}
+.sync{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.modal-bg{padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
