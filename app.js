@@ -1,4 +1,4 @@
-const APP_VERSION='7.28.0';
+const APP_VERSION='7.28.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1060,8 +1060,8 @@ function listaAtletasHtml(){
   const f=atletasFiltrados();
   if(!f.length)return '<p class="muted">Nenhum atleta encontrado.</p>';
   return '<div class="atl-list">'+f.map(a=>`<div class="atl-row">
-   <div style="flex:1;min-width:0"><b>${esc(a.nome)}</b>${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}
-    <div class="muted"><span class="chip at-${a.situacao}">${SITUACAO_LABEL[a.situacao]||esc(a.situacao)}</span>${a.lesionado?' 🩹':''}${sitListaAdm(a.id)}${atletasAdm.has(a.id)?' <span class="chip ac-adm">ADM</span>':''}${participacoes?` ${participacoes[a.id]||0} liga(s)`:''}</div>
+   <div style="flex:1;min-width:0"><b>${esc(a.nome)}</b>${a.lesionado?' <span title="Lesionado">🩹</span>':''}${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}
+    <div class="muted"><span class="chip at-${a.situacao}">${SITUACAO_LABEL[a.situacao]||esc(a.situacao)}</span>${sitListaAdm(a.id)}${atletasAdm.has(a.id)?' <span class="chip ac-adm">ADM</span>':''}${participacoes?` ${participacoes[a.id]||0} liga(s)`:''}</div>
     ${a.observacoes?`<div class="muted" style="margin-top:4px">${esc(a.observacoes)}</div>`:''}</div>
    <div class="row" style="gap:6px;flex-wrap:nowrap">${a.situacao==='inativo'&&participacoes&&!participacoes[a.id]?`<button class="danger" onclick="apagarAtleta('${a.id}')">Apagar</button>`:''}<button class="secondary" onclick="abrirAtletaForm('${a.id}')">Editar</button></div></div>`).join('')+'</div>';
 }
@@ -1775,8 +1775,8 @@ function blocoRankingGeral(){
   const G=grupoSituacao(RG_ANO),lin=G.todos;
   const link=(x,txt)=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${txt}</a>`:txt;
   const meta=x=>x.zero?`ainda não jogou em ${RG_ANO}${x.posAnt?` • ${x.posAnt}º em ${+RG_ANO-1}`:''}`:`${x.temporadas} temp. • ${x.etapas} etapa${x.etapas===1?'':'s'} • ${x.v} V • SG ${x.sg>0?'+':''}${x.sg}${x.tipo==='convidado'?` • convidado: ${textoCiclo(cicloConvidado(x.id))}`:''}${x.empate?' • <span class="rg-emp">empate: decisão manual</span>':''}`;
-  const TAG={titular:'<span class="rg-tag rg-t">Titular</span>',reserva:'<span class="rg-tag rg-r">Reserva</span>',convidado:'<span class="rg-tag rg-c">Convidado</span>',lesionado:'<span class="rg-tag rg-les">🩹 Lesionado</span>'};
-  const tags=x=>(TAG[x.tipo]||'')+(x.lesionado&&x.tipo!=='lesionado'?'<span class="rg-tag rg-les" title="Lesionado">🩹</span>':'');
+  const TAG={titular:'<span class="rg-tag rg-t">Titular</span>',reserva:'<span class="rg-tag rg-r">Reserva</span>',convidado:'<span class="rg-tag rg-c">Convidado</span>',lesionado:'<span class="rg-tag rg-les">Lesionado</span>'};
+  const tags=x=>TAG[x.tipo]||'';
   const lider=(lin[0]&&lin[0].pontos)||1,meu=PSIT&&PSIT.atleta_id,eu=meu&&lin.find(x=>x.id===meu);
   let voce='';
   if(eu){const acima=eu.zero?null:lin.filter(x=>!x.zero&&x.pontos>eu.pontos).pop();
@@ -1786,7 +1786,7 @@ function blocoRankingGeral(){
   lin.forEach((x,i)=>{
     if(x.zero&&!(lin[i-1]&&lin[i-1].zero))h+=`<li class="rg-div rg-div-zero">Ainda não jogaram em ${RG_ANO}${G.todos.some(z=>z.posAnt)?` — seguem a ordem do Ranking Geral ${+RG_ANO-1}`:''}</li>`;
     const cls=['rg-linha',x.tipo?'rg-'+x.tipo:'',x.superLiga?'rg-super':'',x.id&&x.id===meu?'rg-eu':''].filter(Boolean).join(' ');
-    h+=`<li class="${cls}" data-pos="${x.pos}"><span class="rg-pos">${x.pos}º</span><div class="rg-info"><div class="rg-topo"><div class="rg-nome">${link(x,esc(x.nome))}</div>${tags(x)}</div><div class="rg-meta">${meta(x)}</div>${x.zero?'':`<div class="rg-barra"><i style="width:${Math.max(4,Math.round(x.pontos/lider*100))}%"></i></div>`}</div><span class="rg-pts">${x.pontos}</span></li>`;
+    h+=`<li class="${cls}" data-pos="${x.pos}"><span class="rg-pos">${x.pos}º</span><div class="rg-info"><div class="rg-topo"><div class="rg-nome">${link(x,esc(x.nome))}${x.lesionado?'<span class="rg-icone-les" title="Lesionado"> 🩹</span>':''}</div>${tags(x)}</div><div class="rg-meta">${meta(x)}</div>${x.zero?'':`<div class="rg-barra"><i style="width:${Math.max(4,Math.round(x.pontos/lider*100))}%"></i></div>`}</div><span class="rg-pts">${x.pontos}</span></li>`;
   });
   return `<section class="ranking-geral">
    <div class="rg-hero"><h2>Ranking Geral</h2><p>Soma de todas as temporadas do ano</p></div>
