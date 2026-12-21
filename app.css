@@ -406,3 +406,20 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area
 .aviso-semi{padding:12px;border-radius:14px;background:rgba(244,200,90,.1);border:1px solid rgba(244,200,90,.55);font-size:14px;line-height:1.45;color:#fde68a;margin-bottom:10px}
 .mini-linha{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .rg-topo{display:flex;align-items:center;min-width:0}.rg-topo .rg-nome{min-width:0}.rg-topo .rg-tag{flex:none}
+/* Ranking Geral por cores (7.28.0): amarelo = Super Liga, verde = titular, vermelho claro = reserva, cinza = convidado */
+.rg-linha.rg-titular{border-left:3px solid #86efac;background:rgba(134,239,172,.07);border-color:rgba(134,239,172,.22);border-left-color:#86efac}
+.rg-linha.rg-titular.rg-super{border-left:3px solid #f4c85a;background:rgba(244,200,90,.11);border-color:rgba(244,200,90,.3);border-left-color:#f4c85a}
+.rg-linha.rg-reserva{opacity:1;border-left:3px solid #fca5a5;background:rgba(248,113,113,.07);border-color:rgba(248,113,113,.22);border-left-color:#fca5a5}
+.rg-linha.rg-convidado{opacity:.85;border-left:3px solid #94a3b8;background:rgba(148,163,184,.06);border-color:rgba(148,163,184,.2);border-left-color:#94a3b8}
+.rg-linha.rg-eu{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.rg-r{background:rgba(248,113,113,.16);color:#fca5a5}
+.rg-titular.rg-super .rg-t{background:rgba(244,200,90,.18);color:#f4c85a}
+.rg-voce-reserva{border-color:rgba(248,113,113,.6);background:linear-gradient(90deg,rgba(248,113,113,.14),rgba(248,113,113,.04))}.rg-voce-reserva .rg-voce-pos{color:#fca5a5}.rg-voce-reserva .rg-voce-sit{color:#fecaca}
+.sit-chip.sit-reserva{border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+.rg-legenda{margin:14px 12px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:7px;font-size:13px;color:#cdd6e4}
+.rg-legenda h3{font-size:15px;color:#fff;margin-bottom:2px}
+.rg-legenda div{display:flex;align-items:center;gap:10px}
+.rg-cor{flex:none;width:22px;height:16px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px}
+.rg-cor-super{background:rgba(244,200,90,.25);border-left:3px solid #f4c85a}.rg-cor-tit{background:rgba(134,239,172,.2);border-left:3px solid #86efac}
+.rg-cor-res{background:rgba(248,113,113,.2);border-left:3px solid #fca5a5}.rg-cor-conv{background:rgba(148,163,184,.2);border-left:3px solid #94a3b8}.rg-cor-les{background:transparent}
+.rg-linha.rg-lesionado{border-left:3px solid #fda4af;background:rgba(255,255,255,.03)}

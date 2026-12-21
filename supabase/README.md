@@ -64,6 +64,7 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
    29. `supabase/migrations/20261202000001_pedido_senha_vence.sql` (Pedido de senha nova vence em 24 horas: vencido não pode ser aprovado e sai da fila)
    30. `supabase/migrations/20261216000001_lembretes_inscritos.sql` (Notificações: lembretes salvos pelo dono e marca de quem está inscrito em liga aberta)
    31. `supabase/migrations/20261221000001_titulares_lesao.sql` (Titular/Reserva/Convidado: marca de lesionado no atleta e membros do grupo sem jogos na consulta)
+   32. `supabase/migrations/20261221000002_consulta_convidados.sql` (Consulta manda também os convidados do cadastro, para o Ranking Geral mostrar "Convidado")
    O resultado esperado é "Success. No rows returned".
 3. **Cadastro dos atletas** (a partir da migration 10): em *Authentication* → *Sign In / Providers*,
    deixe **ligado** *Allow new users to sign up* e, em *Email*, **desligue** *Confirm email* e salve.

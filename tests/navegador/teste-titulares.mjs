@@ -52,21 +52,24 @@ try {
 
   // ---------- consulta: Ranking Geral 2027 ----------
   await ev(() => { irSecaoPublica('geral'); RG_ANO = '2027'; render(); }); await espera(300);
-  const tipo = (nome) => ev((nome) => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === nome); return l ? (l.querySelector('.rg-tag:not(.rg-les)') || {}).innerText || '-' : 'ausente'; }, nome);
+  const tipo = (nome) => ev((nome) => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === nome); return l ? (l.querySelector('.rg-tag') || {}).innerText || '-' : 'ausente'; }, nome);
   check('2027: quem jogou é Titular', (await tipo('Membro 07')) === 'Titular', await tipo('Membro 07'));
   check('2027: quem não jogou segue a ordem de 2026 — Membro 39 ainda Titular', (await tipo('Membro 39')) === 'Titular', await tipo('Membro 39'));
-  check('2027: do 41º membro para baixo é Reserva (Membro 40 e 41)', (await tipo('Membro 40')) === 'Reserva' && (await tipo('Membro 41')) === 'Reserva');
+  check('2027: lesionado não ocupa vaga — Membro 05 é "Lesionado" e a vaga passa para o Membro 40 (Titular); Membro 41 é Reserva', (await tipo('Membro 05')) === '🩹 Lesionado' && (await tipo('Membro 40')) === 'Titular' && (await tipo('Membro 41')) === 'Reserva', [await tipo('Membro 05'), await tipo('Membro 40'), await tipo('Membro 41')].join());
   check('2027: convidados com etiqueta Convidado', (await tipo('Caio Convidado')) === 'Convidado' && (await tipo('Semi Convidado')) === 'Convidado');
-  check('2027: faixa de Titulares logo depois do 40º membro (Membro 39)', await ev(() => { const l = [...document.querySelectorAll('.rg-lista > li')], i = l.findIndex((x) => x.classList.contains('rg-div-tit')); return i > 0 && l[i - 1].innerText.includes('Membro 39') && l[i + 1].innerText.includes('Membro 40') && document.querySelectorAll('.rg-div-tit').length === 1; }));
+  const cls = (nome) => ev((nome) => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === nome); return l ? l.className : ''; }, nome);
+  check('2027: cores por linha — Membro 39 verde (titular), Membro 41 vermelho claro (reserva), convidado cinza, lesionado sem cor de vaga', (await cls('Membro 39')).includes('rg-titular') && !(await cls('Membro 39')).includes('rg-super') && (await cls('Membro 41')).includes('rg-reserva') && (await cls('Caio Convidado')).includes('rg-convidado') && (await cls('Membro 05')).includes('rg-lesionado') && !(await cls('Membro 05')).includes('rg-super'));
+  check('2027: sem as faixas de texto de Super Liga e Titulares', await ev(() => !document.querySelector('.rg-div-super, .rg-div-tit')));
+  check('2027: legenda embaixo explica as cores e o 🩹', await ev(() => { const t = document.querySelector('.rg-legenda').innerText; return ['Amarelo', 'Super Liga', 'Verde', 'titular', 'Vermelho claro', 'reserva', 'Cinza', 'convidado', 'Lesionado', 'passa para o próximo'].every((x) => t.includes(x)); }));
   check('2027: faixa "Ainda não jogaram" com a ordem de 2026', await ev(() => { const d = document.querySelector('.rg-div-zero'); return !!d && d.innerText.includes('Ainda não jogaram em 2027') && d.innerText.includes('Ranking Geral 2026'); }));
   check('2027: sem linha de corte', await ev(() => !document.querySelector('.rg-div-corte') && !document.querySelector('.ranking-geral').innerText.includes('41º para baixo')));
   check('2027: convidado nunca fica na faixa da Super Liga', await ev(() => [...document.querySelectorAll('.rg-linha.rg-convidado')].every((x) => !x.classList.contains('rg-super'))));
-  check('2027: Super Liga só conta membros (faixa depois de um membro)', await ev(() => { const l = [...document.querySelectorAll('.rg-lista > li')], i = l.findIndex((x) => x.classList.contains('rg-div-super')); return i > 0 && l[i - 1].classList.contains('rg-membro') === false && l[i - 1].classList.contains('rg-titular'); }));
-  check('lesionado: só o ícone 🩹, nunca a observação', await ev(() => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === 'Membro 05'); return !!l && !!l.querySelector('.rg-les') && !document.body.textContent.includes('joelho'); }));
+  check('2027: amarelo (Super Liga) só em membros que pontuaram e sem lesão — 14 aqui', await ev(() => { const s = [...document.querySelectorAll('.rg-linha.rg-super')]; return s.length === 14 && s.every((x) => x.classList.contains('rg-titular')); }));
+  check('lesionado: só a etiqueta 🩹, nunca a observação', await ev(() => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === 'Membro 05'); return !!l && !!l.querySelector('.rg-les') && !document.body.textContent.includes('joelho'); }));
   check('convidado: ciclo na linha (3 etapas sem semi → fora da próxima)', await ev(() => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === 'Caio Convidado'); return !!l && l.querySelector('.rg-meta').innerText.includes('fora da próxima etapa'); }));
   check('convidado que chegou na semi aparece como tal', await ev(() => { const l = [...document.querySelectorAll('.rg-linha')].find((x) => x.querySelector('.rg-nome').innerText.trim() === 'Semi Convidado'); return !!l && l.querySelector('.rg-meta').innerText.includes('chegou na semi'); }));
   check('Como funciona: sem prazo de domingo e com o ciclo 3/1', await ev(() => { const t = document.querySelector('.rg-regras').innerText; return !/domingo|48h/i.test(t) && t.includes('até 3 etapas') && t.includes('1 etapa fora') && t.includes('Relâmpago não conta'); }));
-  await ev(() => { PSIT = { ...(PSIT || {}), atleta_id: 'm40' }; render(); }); await espera(200);
+  await ev(() => { PSIT = { ...(PSIT || {}), atleta_id: 'm41' }; render(); }); await espera(200);
   check('Sua situação: Reserva, ainda sem jogar em 2027', await ev(() => { const v = document.querySelector('.rg-voce'); return !!v && v.classList.contains('rg-voce-reserva') && v.innerText.includes('Reserva') && v.innerText.includes('ainda não jogou') && !/domingo/i.test(v.innerText); }));
   await (await page.$('.ranking-geral')).screenshot({ path: SAIDA + '/titulares-ranking.png' });
   await ev(() => { RG_ANO = '2026'; render(); }); await espera(200);
@@ -97,9 +100,9 @@ try {
 
   // ---------- admin: atletas ----------
   await ev(() => abrirAtletas()); await espera(900);
-  check('lista de atletas: situação calculada e 🩹', await ev(() => { const r = [...document.querySelectorAll('.atl-row')].find((x) => x.innerText.includes('Membro 05')); const r3 = [...document.querySelectorAll('.atl-row')].find((x) => x.innerText.includes('Membro 40')); return !!r && r.innerText.includes('🩹') && /Titular • \d+º/.test(r.innerText) && !!r3 && /Reserva • \d+º/.test(r3.innerText); }));
+  check('lista de atletas: situação calculada e 🩹', await ev(() => { const r = [...document.querySelectorAll('.atl-row')].find((x) => x.innerText.includes('Membro 05')); const r3 = [...document.querySelectorAll('.atl-row')].find((x) => x.innerText.includes('Membro 41')); return !!r && r.innerText.includes('🩹') && /Lesionado • \d+º/.test(r.innerText) && !!r3 && /Reserva • \d+º/.test(r3.innerText); }));
   await ev(() => abrirAtletaForm('m5')); await espera(300);
-  check('editar atleta: lesionado marcado e situação calculada', await ev(() => $('afLes').checked && document.querySelector('.sit-calc').innerText.includes('Titular')));
+  check('editar atleta: lesionado marcado e situação calculada', await ev(() => $('afLes').checked && document.querySelector('.sit-calc').innerText.includes('Lesionado') && document.querySelector('.sit-calc').innerText.includes('passa para o próximo')));
   await ev(() => { $('afLes').checked = false; document.querySelector('#modal form').requestSubmit(); }); await espera(700);
   check('editar atleta: desmarcar lesão grava no servidor', await ev(() => __db.atletas.m5.lesionado === false));
   check('sem erros de script', !erros.length, erros.join(' | '));

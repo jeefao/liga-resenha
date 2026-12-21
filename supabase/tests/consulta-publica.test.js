@@ -17,7 +17,7 @@ async function temporada(nome, inicio) {
 async function cenario() {
   const a1 = (await um(`select public.salvar_atleta(null, null, 'Ana Teste', 'Aninha', 'membro', 'telefone 9999') as r`)).id;
   const a2 = (await um(`select public.salvar_atleta(null, null, 'Bia Teste') as r`)).id;
-  const fora = (await um(`select public.salvar_atleta(null, null, 'Fora Teste', null, 'convidado') as r`)).id;
+  const fora = (await um(`select public.salvar_atleta(null, null, 'Fora Teste', null, 'inativo') as r`)).id;
   const t = await temporada('4ª Temporada', '2027-01-10');
   const dados = { names: ['Ana Teste', 'Bia Teste', ...Array(14).fill('')], ids: [a1, a2, ...Array(14).fill(null)], scores: {}, finals: {}, breaks: {} };
   const e1 = crypto.randomUUID();
@@ -61,7 +61,7 @@ describe('consulta pública', () => {
     const r = await consulta();
     expect(r.temporadas.map((x) => x.nome)).toEqual(['3ª Temporada']);
     expect(r.etapas).toEqual([]);
-    // membros do grupo aparecem mesmo sem jogos visíveis; o convidado sem jogos, não
+    // membros e convidados aparecem mesmo sem jogos visíveis; inativo sem jogos, não
     expect(r.atletas.map((x) => x.nome)).toEqual(['Ana Teste', 'Bia Teste']);
   });
 

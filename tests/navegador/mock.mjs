@@ -311,7 +311,7 @@ export const MOCK = () => {
       const ids = new Set();
       etapas.forEach((l) => { (l.dados.ids || []).forEach((i) => i && ids.add(i)); [...(l.dados.subs || []), ...(l.dados.gsubs || [])].forEach((x) => x && x.atleta && x.atleta.id && ids.add(x.atleta.id)); });
       temporadas.forEach((t) => t.dados.ajustes.forEach((x) => x.atleta_id && ids.add(x.atleta_id)));
-      return { temporadas, etapas, relampagos, atletas: Object.values(db.atletas).filter((x) => ids.has(x.id) || x.situacao === 'membro').sort((x, y) => x.nome.localeCompare(y.nome)).map((x) => ({ id: x.id, nome: x.nome, situacao: x.situacao, lesionado: !!x.lesionado })) };
+      return { temporadas, etapas, relampagos, atletas: Object.values(db.atletas).filter((x) => ids.has(x.id) || x.situacao === 'membro' || x.situacao === 'convidado').sort((x, y) => x.nome.localeCompare(y.nome)).map((x) => ({ id: x.id, nome: x.nome, situacao: x.situacao, lesionado: !!x.lesionado })) };
     },
     fin_resumo() { finPode('financeiro_ver'); return finResumo(); },
     fin_salvar_config(p) { finPode('financeiro_lancar'); finVal(p.p_inscricao_relampago_centavos); fin.config = { saldo_inicial_centavos: p.p_saldo_inicial_centavos, inscricao_relampago_centavos: p.p_inscricao_relampago_centavos }; return { ok: true }; },

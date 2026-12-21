@@ -30,13 +30,13 @@ describe('marcação de lesionado', () => {
 });
 
 describe('consulta com membros do grupo', () => {
-  it('atleta logado vê membros sem jogos e o ícone de lesão, mas nunca a observação', async () => {
+  it('atleta logado vê membros e convidados (mesmo sem jogos) e o ícone de lesão, mas nunca a observação nem inativos', async () => {
     await atletaAprovado();
     await dono(`select public.salvar_atleta(null, null, 'Lia Teste', null, 'membro', 'joelho volta em marco', true) as r`);
     await dono(`select public.salvar_atleta(null, null, 'Ivo Teste', null, 'inativo') as r`);
     await dono(`select public.salvar_atleta(null, null, 'Caio Teste', null, 'convidado') as r`);
     const r = await sub('select public.consulta_publica() as r');
-    expect(r.atletas.map((x) => [x.nome, x.situacao, x.lesionado])).toEqual([['Bia Teste', 'membro', false], ['Lia Teste', 'membro', true]]);
+    expect(r.atletas.map((x) => [x.nome, x.situacao, x.lesionado])).toEqual([['Bia Teste', 'membro', false], ['Caio Teste', 'convidado', false], ['Lia Teste', 'membro', true]]);
     expect(JSON.stringify(r)).not.toContain('joelho');
   });
   it('sem login continua bloqueado', async () => {

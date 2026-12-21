@@ -1,4 +1,4 @@
-const APP_VERSION='7.27.0';
+const APP_VERSION='7.28.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -984,11 +984,11 @@ function comGrupo(fn){if(!GADM)return null;const salvo=PUB,g=[T,TE];PUB=GADM;try
 const anoGrupoAdm=()=>String(Math.max(+anoHoje(),RG_VALE));
 function sitListaAdm(id){
   return comGrupo(()=>{const x=grupoSituacao(anoGrupoAdm()).por.get(id);if(!x||!x.tipo)return '';
-    return x.tipo==='convidado'?` <span class="chip at-convidado">${textoCiclo(cicloConvidado(id))}</span>`:` <span class="chip ${x.tipo==='titular'?'at-membro':'pg-isento'}">${x.tipo==='titular'?'Titular':'Reserva'} • ${x.pos}º</span>`})||'';
+    return x.tipo==='convidado'?` <span class="chip at-convidado">${textoCiclo(cicloConvidado(id))}</span>`:` <span class="chip ${x.tipo==='titular'?'at-membro':'pg-isento'}">${{titular:'Titular',reserva:'Reserva',lesionado:'Lesionado'}[x.tipo]} • ${x.pos}º</span>`})||'';
 }
 function sitCalculadaAdm(id){
   return comGrupo(()=>{const ano=anoGrupoAdm(),x=grupoSituacao(ano).por.get(id);if(!x||!x.tipo)return '';
-    const t=x.tipo==='convidado'?`Convidado: ${textoCiclo(cicloConvidado(id))}.`:`${x.pos}º no Ranking Geral ${ano} → <b>${x.tipo==='titular'?'Titular':'Reserva'}</b>.`;
+    const t=x.tipo==='convidado'?`Convidado: ${textoCiclo(cicloConvidado(id))}.`:x.tipo==='lesionado'?`${x.pos}º no Ranking Geral ${ano} → <b>Lesionado</b>: não ocupa vaga de titular nem da Super Liga (passa para o próximo).`:`${x.pos}º no Ranking Geral ${ano} → <b>${x.tipo==='titular'?'Titular':'Reserva'}</b>.`;
     return `<p class="sit-calc">📊 <b>Calculado pelo app:</b> ${t}<br><span class="muted">Titular / Reserva não é marcado à mão: muda sozinho a cada etapa, conforme a posição.</span></p>`})||'';
 }
 const semiDispensada=(id,l)=>lsGet('lr6:semi:'+id+':'+l.id);
@@ -1729,7 +1729,8 @@ function grupoSituacaoCalc(ano){
   for(const x of todos){
     x.lesionado=!!(x.id&&at.get(x.id)&&at.get(x.id).lesionado);
     const s=sit(x.id);
-    if(s==='membro'){
+    if(s==='membro'&&x.lesionado)x.tipo='lesionado'; // lesionado não ocupa vaga: passa para o próximo do grupo
+    else if(s==='membro'){
       n++;
       if(n<=RG_TIT||(corteT&&!x.zero&&corteT.pos===x.pos)){x.tipo='titular';if(n===RG_TIT)corteT=x}else x.tipo='reserva';
       if(!x.zero){sl++;if(sl<=RG_SUPER||(corteS&&corteS.pos===x.pos)){x.superLiga=true;if(sl===RG_SUPER)corteS=x}}
@@ -1761,8 +1762,8 @@ function cicloConvidado(id){
 function chipSituacao(id){
   const ano=anoHoje();if(+ano<RG_VALE)return '';
   const x=grupoSituacao(ano).por.get(id);if(!x||!x.tipo)return '';
-  const t=x.tipo==='titular'?`✅ Titular • ${x.pos}º no Ranking Geral`:x.tipo==='reserva'?`🔵 Reserva • ${x.pos}º no Ranking Geral`:`⚪ Convidado • ${textoCiclo(cicloConvidado(id))}`;
-  return `<div class="sit-chip sit-${x.tipo}">${t}${x.lesionado?' • 🩹':''}</div>`;
+  const t=x.tipo==='titular'?`✅ Titular • ${x.pos}º no Ranking Geral`:x.tipo==='reserva'?`🔴 Reserva • ${x.pos}º no Ranking Geral`:x.tipo==='lesionado'?`🩹 Lesionado • ${x.pos}º no Ranking Geral`:`⚪ Convidado • ${textoCiclo(cicloConvidado(id))}`;
+  return `<div class="sit-chip sit-${x.tipo}">${t}${x.lesionado&&x.tipo!=='lesionado'?' • 🩹':''}</div>`;
 }
 function textoCiclo(c){return c.semi?'chegou na semi: pode entrar no grupo':c.fora?'fora da próxima etapa':`jogou ${c.jogou} de ${CONV_ETAPAS}`}
 const anoHoje=()=>String(window.__anoHoje||new Date().getFullYear());
@@ -1774,20 +1775,18 @@ function blocoRankingGeral(){
   const G=grupoSituacao(RG_ANO),lin=G.todos;
   const link=(x,txt)=>x.id?`<a href="#" onclick="pSec='inicio';escolherPainel('${x.id}');return false">${txt}</a>`:txt;
   const meta=x=>x.zero?`ainda não jogou em ${RG_ANO}${x.posAnt?` • ${x.posAnt}º em ${+RG_ANO-1}`:''}`:`${x.temporadas} temp. • ${x.etapas} etapa${x.etapas===1?'':'s'} • ${x.v} V • SG ${x.sg>0?'+':''}${x.sg}${x.tipo==='convidado'?` • convidado: ${textoCiclo(cicloConvidado(x.id))}`:''}${x.empate?' • <span class="rg-emp">empate: decisão manual</span>':''}`;
-  const TAG={titular:'<span class="rg-tag rg-t">Titular</span>',reserva:'<span class="rg-tag rg-r">Reserva</span>',convidado:'<span class="rg-tag rg-c">Convidado</span>'};
-  const tags=x=>(TAG[x.tipo]||'')+(x.lesionado?'<span class="rg-tag rg-les" title="Lesionado">🩹</span>':'');
+  const TAG={titular:'<span class="rg-tag rg-t">Titular</span>',reserva:'<span class="rg-tag rg-r">Reserva</span>',convidado:'<span class="rg-tag rg-c">Convidado</span>',lesionado:'<span class="rg-tag rg-les">🩹 Lesionado</span>'};
+  const tags=x=>(TAG[x.tipo]||'')+(x.lesionado&&x.tipo!=='lesionado'?'<span class="rg-tag rg-les" title="Lesionado">🩹</span>':'');
   const lider=(lin[0]&&lin[0].pontos)||1,meu=PSIT&&PSIT.atleta_id,eu=meu&&lin.find(x=>x.id===meu);
   let voce='';
   if(eu){const acima=eu.zero?null:lin.filter(x=>!x.zero&&x.pontos>eu.pontos).pop();
-    const sit=eu.tipo==='titular'?`Titular${eu.superLiga?' • na vaga da Super Liga ⭐':''}`:eu.tipo==='reserva'?'Reserva':eu.tipo==='convidado'?`Convidado • ${textoCiclo(cicloConvidado(eu.id))}`:'';
+    const sit=eu.tipo==='titular'?`Titular${eu.superLiga?' • na vaga da Super Liga ⭐':''}`:eu.tipo==='reserva'?'Reserva':eu.tipo==='lesionado'?'🩹 Lesionado — sua vaga passa para o próximo enquanto estiver lesionado':eu.tipo==='convidado'?`Convidado • ${textoCiclo(cicloConvidado(eu.id))}`:'';
     voce=`<div class="rg-voce rg-voce-${eu.tipo||'x'}"><div><div class="rg-voce-tit">Sua situação em ${RG_ANO}</div><div class="rg-voce-pos">${eu.pos}º <span>de ${lin.length}</span></div></div><div class="rg-voce-dir">${eu.zero?`<span>Você ainda não jogou em ${RG_ANO}</span>`:`<b>${eu.pontos} pts</b><span>${eu.pos===1?'Você lidera! 👑':acima?`faltam <b>${acima.pontos-eu.pontos}</b> para o ${acima.pos}º`:''}</span>`}${sit?`<span class="rg-voce-sit">${sit}</span>`:''}</div></div>`}
   let h='';
   lin.forEach((x,i)=>{
     if(x.zero&&!(lin[i-1]&&lin[i-1].zero))h+=`<li class="rg-div rg-div-zero">Ainda não jogaram em ${RG_ANO}${G.todos.some(z=>z.posAnt)?` — seguem a ordem do Ranking Geral ${+RG_ANO-1}`:''}</li>`;
     const cls=['rg-linha',x.tipo?'rg-'+x.tipo:'',x.superLiga?'rg-super':'',x.id&&x.id===meu?'rg-eu':''].filter(Boolean).join(' ');
     h+=`<li class="${cls}" data-pos="${x.pos}"><span class="rg-pos">${x.pos}º</span><div class="rg-info"><div class="rg-topo"><div class="rg-nome">${link(x,esc(x.nome))}</div>${tags(x)}</div><div class="rg-meta">${meta(x)}</div>${x.zero?'':`<div class="rg-barra"><i style="width:${Math.max(4,Math.round(x.pontos/lider*100))}%"></i></div>`}</div><span class="rg-pts">${x.pontos}</span></li>`;
-    if(x===G.ultimoSuper)h+=`<li class="rg-div rg-div-super">⭐ Até aqui: vaga na SUPER LIGA RESENHA (${RG_SUPER} do grupo)</li>`;
-    if(x===G.ultimoTit)h+=`<li class="rg-div rg-div-tit">✅ Até aqui: Titulares (${RG_TIT} do grupo)</li>`;
   });
   return `<section class="ranking-geral">
    <div class="rg-hero"><h2>Ranking Geral</h2><p>Soma de todas as temporadas do ano</p></div>
@@ -1795,13 +1794,20 @@ function blocoRankingGeral(){
    ${+RG_ANO<RG_VALE?`<div class="rg-exemplo">⚠️ <b>${RG_ANO} é só um exemplo.</b> O Ranking Geral, a Super Liga e Titular/Reserva valem a partir de ${RG_VALE}.</div>`:''}
    ${voce}
    ${lin.length?`<ol class="rg-lista">${h}</ol>`:'<p class="muted" style="padding:14px">Nenhum ponto neste ano ainda.</p>'}
+   <div class="rg-legenda"><h3>Legenda</h3>
+    <div><i class="rg-cor rg-cor-super"></i><span><b>Amarelo:</b> vaga na Super Liga (${RG_SUPER} primeiros do grupo)</span></div>
+    <div><i class="rg-cor rg-cor-tit"></i><span><b>Verde:</b> titular (até o ${RG_TIT}º do grupo)</span></div>
+    <div><i class="rg-cor rg-cor-res"></i><span><b>Vermelho claro:</b> reserva</span></div>
+    <div><i class="rg-cor rg-cor-conv"></i><span><b>Cinza:</b> convidado</span></div>
+    <div><i class="rg-cor rg-cor-les">🩹</i><span><b>Lesionado:</b> continua no grupo, mas não ocupa vaga de titular nem da Super Liga — a vaga passa para o próximo</span></div></div>
    <div class="rg-regras"><h3>Como funciona</h3>
    <p><b>✅ Titular:</b> os ${RG_TIT} primeiros <b>do grupo</b> no Ranking Geral. Têm prioridade nas inscrições.</p>
-   <p><b>🔵 Reserva:</b> os demais do grupo. Se inscrevem depois dos titulares.</p>
+   <p><b>🔴 Reserva:</b> os demais do grupo. Se inscrevem depois dos titulares.</p>
+   <p><b>🩹 Lesionado:</b> continua no grupo, mas enquanto estiver lesionado não ocupa vaga de titular nem da Super Liga; a vaga passa para o próximo.</p>
    <p><b>⚪ Convidado:</b> joga e pontua normalmente, mas não ocupa vaga de titular nem da Super Liga. <b>Chegou na semifinal, entra no grupo.</b> Joga até ${CONV_ETAPAS} etapas; se não chegar na semi, fica ${CONV_FORA} etapa fora e depois recomeça. Relâmpago não conta.</p>
    <p><b>🔄 Atualiza sozinho a cada etapa.</b> Quem joga sobe; quem ainda não jogou no ano segue a ordem do Ranking Geral do ano anterior.</p>
    <p><b>⭐ Super Liga Resenha:</b> ao fim da última temporada do ano, os ${RG_SUPER} primeiros do grupo garantem vaga. Convidado só garante se entrar no grupo.</p>
-   <p class="muted">🩹 = atleta lesionado. Pontos: soma das temporadas do ano (a atual entra com os pontos de agora). Empate: mais vitórias, depois maior saldo, mais etapas jogadas e maior pontuação numa etapa; se continuar empatado, decisão manual.</p></div></section>`;
+   <p class="muted">Pontos: soma das temporadas do ano (a atual entra com os pontos de agora). Empate: mais vitórias, depois maior saldo, mais etapas jogadas e maior pontuação numa etapa; se continuar empatado, decisão manual.</p></div></section>`;
 }
 function blocoSuperLiga(){
   const pote=n=>n<=4?1:n<=8?2:n<=12?3:4;
