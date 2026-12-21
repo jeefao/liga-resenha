@@ -166,6 +166,21 @@ try {
   check('sorteio mantém par nome↔id', await ev(() => S.names.every((n, i) => atletaPorId(S.ids[i]) && atletaPorId(S.ids[i]).nome === n)));
   await ev(() => { tab = 'Atletas'; render(); });
   check('aba bloqueada após iniciar', (await txt()).includes('Lista bloqueada') && !(await txt()).includes('Colar lista'));
+  // novo sorteio com justificativa: só antes de qualquer placar, registrado no histórico
+  const temBotaoLiberar = () => ev(() => { tab = 'Grupos'; render(); return [...document.querySelectorAll('button')].some((b) => b.innerText.includes('Liberar novo sorteio')); });
+  check('novo sorteio: botão "Liberar novo sorteio" aparece depois do sorteio', await temBotaoLiberar());
+  await ev(() => { window.prompt = () => '  '; liberarSorteio(); }); await espera(200);
+  check('novo sorteio: sem justificativa não libera', await ev(() => S.drawn === true && S.status === 'drawn'));
+  await ev(() => { window.prompt = () => 'atleta desistiu antes do jogo'; liberarSorteio(); }); await espera(500);
+  check('novo sorteio: volta para antes do sorteio e grava o motivo só no histórico', await ev(() => !S.drawn && S.status === 'started' && __eventos.some((e) => e.tipo === 'sorteio_liberado' && e.descricao.includes('atleta desistiu antes do jogo') && e.motivo === 'atleta desistiu antes do jogo') && Object.values(__db.ligas)[0].dados.status === 'started' && !Object.values(__db.ligas)[0].dados.drawn));
+  check('novo sorteio: lista de atletas continua a mesma', await ev(() => selecionados().length === 16));
+  await ev(() => shuffle()); await espera(300);
+  check('novo sorteio: dá para sortear de novo', await ev(() => S.drawn && S.status === 'drawn'));
+  await ev(() => { S.scores['0-0'] = [6, 2]; });
+  check('novo sorteio: com placar lançado o botão some', !(await temBotaoLiberar()));
+  await ev(() => { window.prompt = () => 'qualquer motivo'; liberarSorteio(); }); await espera(200);
+  check('novo sorteio: com placar lançado não libera', await ev(() => S.drawn === true && S.scores['0-0']));
+  await ev(() => { delete S.scores['0-0']; render(); });
 
   // 3. Liga antiga sem ids: vincular (finalizada exige motivo automático)
   const idAntiga = await ev(async () => {

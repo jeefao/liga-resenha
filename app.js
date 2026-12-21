@@ -1,4 +1,4 @@
-const APP_VERSION='7.26.0';
+const APP_VERSION='7.27.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -3012,6 +3012,23 @@ async function shuffle(){
   render();
   if(hist.length)alert(rep?'Sorteio feito. Não foi possível evitar tudo: '+rep+' dupla(s) de atletas repetiram grupo de ligas anteriores (as repetições mais antigas foram as escolhidas).':'Sorteio feito. Ninguém caiu no mesmo grupo de quem já tinha jogado junto nas últimas '+hist.length+' liga(s).');
 }
+// Novo sorteio: o admin libera com justificativa, só antes de qualquer placar.
+// Não aparece na consulta; fica registrado no histórico da etapa (motivo + evento).
+function podeLiberarSorteio(){
+  return !!(S&&S.status==='drawn'&&S.drawn&&!ehPublica()&&!Object.keys(S.scores||{}).length&&!Object.keys(S.finals||{}).length
+    &&!(S.subs||[]).length&&!(S.gsubs||[]).length&&!Object.keys(S.wo||{}).length&&!(L&&L.status==='arquivada')&&!(meuAcesso&&meuAcesso.admin&&!pode('ligas')));
+}
+function liberarSorteio(){
+  if(ocupado)return;
+  if(!podeLiberarSorteio())return alert('O novo sorteio só pode ser liberado antes de lançar qualquer placar. Nada foi alterado.');
+  const r=prompt('Por que o sorteio vai ser refeito?\n\nA justificativa é obrigatória e fica só no histórico da etapa (não aparece para os atletas).');
+  if(r===null)return;
+  const mot=String(r).replace(/\s+/g,' ').trim().slice(0,200);
+  if(mot.length<5)return alert('Escreva a justificativa (pelo menos 5 letras). Nada foi alterado.');
+  S.drawn=false;S.status='started';S.scores={};S.finals={};delete S.breaks;delete S.ordemChave;delete S.sorteioMata;
+  persist([{tipo:'sorteio_liberado',descricao:'Sorteio liberado para ser refeito — motivo: '+mot}],mot);
+  render();
+}
 function winner(m){return S.finals[m.id][0]>S.finals[m.id][1]?m.a:m.b}
 function loser(m){return S.finals[m.id][0]>S.finals[m.id][1]?m.b:m.a}
 function startLeague(){
@@ -3153,7 +3170,7 @@ async function marcarPagInscrito(i,st,sup){
   await carregarPagLiga(id);if(L&&L.id===id)render();
 }
 function renderGroups(){
-  let h=ehPublica()?'':`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p></section>`;
+  let h=ehPublica()?'':`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p>${podeLiberarSorteio()?`<div class="panel-actions" style="margin-top:6px"><button class="ghost mini" onclick="liberarSorteio()">🔓 Liberar novo sorteio</button></div><p class="muted" style="font-size:12px">Só antes de lançar placares. Pede justificativa, que fica no histórico.</p>`:''}</section>`;
   if(!S.drawn)return h;
   for(let g=0;g<groupIndexes().length;g++)h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3><div class="group-list" style="margin-top:8px">${group(g).map((i,pos)=>`<div>${pos+1}. <span class="name">${name(i)}</span></div>`).join('')}</div></section>`;
   return h;
