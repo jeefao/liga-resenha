@@ -17,7 +17,7 @@ async function temporada(nome, inicio) {
 async function cenario() {
   const a1 = (await um(`select public.salvar_atleta(null, null, 'Ana Teste', 'Aninha', 'membro', 'telefone 9999') as r`)).id;
   const a2 = (await um(`select public.salvar_atleta(null, null, 'Bia Teste') as r`)).id;
-  const fora = (await um(`select public.salvar_atleta(null, null, 'Fora Teste') as r`)).id;
+  const fora = (await um(`select public.salvar_atleta(null, null, 'Fora Teste', null, 'convidado') as r`)).id;
   const t = await temporada('4ª Temporada', '2027-01-10');
   const dados = { names: ['Ana Teste', 'Bia Teste', ...Array(14).fill('')], ids: [a1, a2, ...Array(14).fill(null)], scores: {}, finals: {}, breaks: {} };
   const e1 = crypto.randomUUID();
@@ -46,7 +46,7 @@ describe('consulta pública', () => {
     expect(r.temporadas[0].dados).toEqual({ ajustes: [{ id: 'x', atleta_id: a2, etapa: 1, pontos: -5, motivo: 'atraso' }], datas: { 2: '2027-02-07' } });
     expect(r.etapas.map((e) => [e.id, e.temporada_id])).toEqual([[e1, t]]);
     expect(r.etapas[0].dados.names[0]).toBe('Ana Teste');
-    expect(r.atletas).toEqual([{ id: a1, nome: 'Ana Teste', situacao: 'membro' }, { id: a2, nome: 'Bia Teste', situacao: 'membro' }]);
+    expect(r.atletas).toEqual([{ id: a1, nome: 'Ana Teste', situacao: 'membro', lesionado: false }, { id: a2, nome: 'Bia Teste', situacao: 'membro', lesionado: false }]);
     const texto = JSON.stringify(r);
     for (const x of ['telefone', 'Aninha', fora, 'segredo', 'amanhã']) expect(texto).not.toContain(x);
   });
@@ -61,7 +61,8 @@ describe('consulta pública', () => {
     const r = await consulta();
     expect(r.temporadas.map((x) => x.nome)).toEqual(['3ª Temporada']);
     expect(r.etapas).toEqual([]);
-    expect(r.atletas).toEqual([]);
+    // membros do grupo aparecem mesmo sem jogos visíveis; o convidado sem jogos, não
+    expect(r.atletas.map((x) => x.nome)).toEqual(['Ana Teste', 'Bia Teste']);
   });
 
   it('etapa na lixeira não aparece', async () => {

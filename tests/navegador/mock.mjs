@@ -115,10 +115,10 @@ export const MOCK = () => {
       return resumo(l);
     },
     salvar_atleta(p) {
-      if (!p.p_id || !db.atletas[p.p_id]) return { ok: true, ...novoAtleta(p.p_nome, p.p_situacao, { apelido: p.p_apelido, observacoes: p.p_observacoes }) };
+      if (!p.p_id || !db.atletas[p.p_id]) return { ok: true, ...novoAtleta(p.p_nome, p.p_situacao, { apelido: p.p_apelido, observacoes: p.p_observacoes, lesionado: !!p.p_lesionado }) };
       const a = db.atletas[p.p_id];
       if (a.versao !== p.p_versao_esperada) return { ok: false, conflito: true, versao_servidor: a.versao };
-      Object.assign(a, { nome: norm(p.p_nome), apelido: p.p_apelido, situacao: p.p_situacao, observacoes: p.p_observacoes, versao: a.versao + 1 });
+      Object.assign(a, { nome: norm(p.p_nome), apelido: p.p_apelido, situacao: p.p_situacao, observacoes: p.p_observacoes, lesionado: p.p_lesionado == null ? !!a.lesionado : !!p.p_lesionado, versao: a.versao + 1 });
       return { ok: true, ...a };
     },
     criar_temporada(p) { const t = { id: p.p_id, nome: p.p_nome, inicio: p.p_inicio, status: 'andamento', regras: p.p_regras, dados: p.p_dados || {}, publica: false, versao: 1, atualizado_em: agora(), criado_em: agora() }; db.temporadas[t.id] = t; return { ok: true, ...t }; },
@@ -311,7 +311,7 @@ export const MOCK = () => {
       const ids = new Set();
       etapas.forEach((l) => { (l.dados.ids || []).forEach((i) => i && ids.add(i)); [...(l.dados.subs || []), ...(l.dados.gsubs || [])].forEach((x) => x && x.atleta && x.atleta.id && ids.add(x.atleta.id)); });
       temporadas.forEach((t) => t.dados.ajustes.forEach((x) => x.atleta_id && ids.add(x.atleta_id)));
-      return { temporadas, etapas, relampagos, atletas: [...ids].map((i) => db.atletas[i]).filter(Boolean).map((x) => ({ id: x.id, nome: x.nome, situacao: x.situacao })) };
+      return { temporadas, etapas, relampagos, atletas: Object.values(db.atletas).filter((x) => ids.has(x.id) || x.situacao === 'membro').sort((x, y) => x.nome.localeCompare(y.nome)).map((x) => ({ id: x.id, nome: x.nome, situacao: x.situacao, lesionado: !!x.lesionado })) };
     },
     fin_resumo() { finPode('financeiro_ver'); return finResumo(); },
     fin_salvar_config(p) { finPode('financeiro_lancar'); finVal(p.p_inscricao_relampago_centavos); fin.config = { saldo_inicial_centavos: p.p_saldo_inicial_centavos, inscricao_relampago_centavos: p.p_inscricao_relampago_centavos }; return { ok: true }; },

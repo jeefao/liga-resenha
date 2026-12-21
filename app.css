@@ -389,3 +389,20 @@ body{padding-top:calc(14px + env(safe-area-inset-top,0px));padding-left:calc(14p
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#07111f;z-index:55;pointer-events:none}
 .sync{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 .modal-bg{padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+/* Titular / Reserva / Convidado no Ranking Geral (7.26.0) */
+.rg-tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:2px}
+.rg-t{background:rgba(134,239,172,.16);color:#86efac}.rg-r{background:rgba(147,197,253,.16);color:#93c5fd}.rg-c{background:rgba(148,163,184,.2);color:#cbd5e1}.rg-les{background:rgba(251,113,133,.14);padding:1px 6px}
+.rg-linha.rg-titular{border-left:3px solid #86efac}.rg-linha.rg-reserva{border-left:3px solid #93c5fd;opacity:.88}.rg-linha.rg-convidado{border-left:3px solid #64748b;opacity:.8}
+.rg-div-tit{color:#86efac;background:rgba(134,239,172,.1);border:1px dashed rgba(134,239,172,.7)}
+.rg-div-zero{color:#cbd5e1;background:rgba(148,163,184,.1);border:1px dashed rgba(148,163,184,.6)}
+.rg-voce-titular{border-color:rgba(134,239,172,.6);background:linear-gradient(90deg,rgba(134,239,172,.16),rgba(134,239,172,.04))}.rg-voce-titular .rg-voce-pos{color:#86efac}.rg-voce-titular .rg-voce-sit{color:#bbf7d0}
+.rg-voce-reserva{border-color:rgba(147,197,253,.6);background:linear-gradient(90deg,rgba(147,197,253,.16),rgba(147,197,253,.04))}.rg-voce-reserva .rg-voce-pos{color:#93c5fd}.rg-voce-reserva .rg-voce-sit{color:#bfdbfe}
+.rg-voce-convidado{border-color:rgba(148,163,184,.6);background:linear-gradient(90deg,rgba(148,163,184,.16),rgba(148,163,184,.04))}.rg-voce-convidado .rg-voce-pos{color:#e2e8f0}.rg-voce-convidado .rg-voce-sit{color:#cbd5e1}
+.rg-regras h3{font-size:15px;color:#fff}
+.sit-chip{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:#cbd5e1;border-radius:99px;padding:3px 10px;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.08)}
+.sit-chip.sit-titular{border-color:rgba(134,239,172,.35);background:rgba(134,239,172,.08)}.sit-chip.sit-reserva{border-color:rgba(147,197,253,.35);background:rgba(147,197,253,.08)}
+.sit-calc{font-size:13px;line-height:1.5;padding:10px 12px;border-radius:12px;background:rgba(134,239,172,.08);border:1px solid rgba(134,239,172,.4);color:#d1fae5;margin:0}
+.grupo-adm h2{margin-bottom:8px}
+.aviso-semi{padding:12px;border-radius:14px;background:rgba(244,200,90,.1);border:1px solid rgba(244,200,90,.55);font-size:14px;line-height:1.45;color:#fde68a;margin-bottom:10px}
+.mini-linha{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.rg-topo{display:flex;align-items:center;min-width:0}.rg-topo .rg-nome{min-width:0}.rg-topo .rg-tag{flex:none}
