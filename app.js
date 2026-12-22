@@ -1,4 +1,4 @@
-const APP_VERSION='7.29.0';
+const APP_VERSION='7.29.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -2933,7 +2933,9 @@ function listsGeneral(){let r=groupIndexes().map(rank);return [0,1,2,3].map(k=>s
 function tieUI(scope,list,limit=list.length){
   return blocks(list).filter(b=>b.length>1&&list.indexOf(b[0])<limit).map(b=>{
     let o=order(scope,b),left=b.filter(x=>!o.includes(x.i)),done=left.length<=1,k=key(scope,b);
-    return `<section class="tie-card ${done?'tie-done':'tie-pending'}"><b>${done?'Desempate resolvido':ehPublica()?'Empate':'EMPATE — precisa resolver'}</b><p style="margin-top:8px">${b.map(x=>name(x.i)).join(' • ')}</p>${o.length?'<p class="muted" style="margin-top:8px">Ordem definida: '+o.map(i=>esc(rawName(i))).join(' → ')+'</p>':''}${done?'<p style="margin-top:8px">Ordem final: '+[...o,...left.map(x=>x.i)].map(i=>esc(rawName(i))).join(' → ')+'</p>':ehPublica()?'<p class="muted" style="margin-top:8px">Aguardando a definição do desempate.</p>':`<p class="muted" style="margin-top:8px">Selecione quem venceu ${left.length===2?'o desempate':'a próxima posição do desempate'}:</p><div class="row" style="margin-top:6px">${left.map(x=>`<button onclick="chooseTie('${k}',${x.i})" ${S.status!=='drawn'?'disabled':''}>${name(x.i)} venceu</button>`).join('')}</div>`}${o.length&&S.status==='drawn'&&!ehPublica()?`<div class="row" style="margin-top:10px"><button class="secondary" onclick="resetTie('${k}')">Refazer desempate</button></div>`:''}</section>`
+    // resolvido: uma linha só com a ordem final (o admin ainda pode refazer)
+    if(done)return `<div class="tie-ok"><span><b>✓ Desempate resolvido:</b> ${[...o,...left.map(x=>x.i)].map(name).join(', ')}</span>${S.status==='drawn'&&!ehPublica()?`<button class="ghost mini" onclick="resetTie('${k}')">Refazer desempate</button>`:''}</div>`;
+    return `<section class="tie-card tie-pending"><b>${ehPublica()?'Empate':'EMPATE — precisa resolver'}</b><p style="margin-top:8px">${b.map(x=>name(x.i)).join(' • ')}</p>${o.length?'<p class="muted" style="margin-top:8px">Ordem definida: '+o.map(i=>esc(rawName(i))).join(' → ')+'</p>':''}${ehPublica()?'<p class="muted" style="margin-top:8px">Aguardando a definição do desempate.</p>':`<p class="muted" style="margin-top:8px">Selecione quem venceu ${left.length===2?'o desempate':'a próxima posição do desempate'}:</p><div class="row" style="margin-top:6px">${left.map(x=>`<button onclick="chooseTie('${k}',${x.i})" ${S.status!=='drawn'?'disabled':''}>${name(x.i)} venceu</button>`).join('')}</div>`}${o.length&&S.status==='drawn'&&!ehPublica()?`<div class="row" style="margin-top:10px"><button class="secondary" onclick="resetTie('${k}')">Refazer desempate</button></div>`:''}</section>`
   }).join('')
 }
 function escopoTexto(k){return k.startsWith('g')?'Grupo '+'ABCDEFGH'[+k.slice(1,k.indexOf(':'))]:'Ranking dos '+(+k.slice(1,k.indexOf(':'))+1)+'º colocados'}

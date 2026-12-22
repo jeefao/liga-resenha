@@ -438,3 +438,5 @@ tr[class^="cl-l-"] td:first-child{padding-left:10px}
 .cl-leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px}
 .cl-eu{border-left:4px solid}.cl-eu b{font-size:16px}.cl-eu p{margin-top:4px;font-size:14px;color:var(--muted)}
 section.cl-in{border-left-color:#86efac;background:rgba(134,239,172,.1)}section.cl-luta{border-left-color:#facc15;background:rgba(250,204,21,.08)}section.cl-out{border-left-color:#f87171;background:rgba(248,113,113,.08)}
+/* desempate resolvido em uma linha (7.29.1) */
+.tie-ok{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-top:10px;padding:8px 12px;border-radius:10px;font-size:13px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35)}

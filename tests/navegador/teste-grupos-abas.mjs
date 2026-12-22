@@ -76,6 +76,8 @@ try {
   const rk = () => ev(() => [...document.querySelectorAll('#main h3')].map((x) => x.innerText).filter((x) => x.startsWith('Ranking dos')).join());
   check('Mata-mata: rankings em botões, nada aberto', (await rk()) === '' && await ev(() => [...document.querySelectorAll('.sel-botoes button')].map((x) => x.innerText).join() === 'Mostrar todos,1º colocados,2º colocados,3º colocados,4º colocados'), await rk());
   await clica('2º'); check('Mata-mata: abre só o ranking dos 2º', (await rk()) === 'Ranking dos 2º colocados');
+  check('desempate resolvido: uma linha só com a ordem final, e o admin pode refazer', await ev(() => { const t = [...document.querySelectorAll('.tie-ok')]; return t.length > 0 && !document.querySelector('.tie-done') && t.every((x) => /^✓ Desempate resolvido: Atleta \d\d(, Atleta \d\d)+/.test(x.innerText) && !x.innerText.includes('Ordem definida') && x.querySelector('button').innerText === 'Refazer desempate'); }));
+  await (await page.evaluateHandle(() => document.querySelector('.tie-ok').closest('section'))).screenshot({ path: SAIDA + '/desempate.png' });
   const fases = () => ev(() => Object.fromEntries([...document.querySelectorAll('#main details')].map((d) => [d.querySelector('summary').innerText.replace(/ \(.*/, ''), d.open])));
   let f = await fases();
   check('Mata-mata: duplas minimizadas; aberta só a fase da vez (quartas)', f['Duplas formadas'] === false && f['Quartas de final'] === true && f['Semifinais'] === false && f['Final e terceiro lugar'] === false, JSON.stringify(f));
