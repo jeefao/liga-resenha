@@ -171,9 +171,9 @@ try {
   check('painel sem botões de edição', await semEdicao());
   // painel de um atleta: posição e pontos iguais à classificação geral
   const linhaA04 = rkAdmin.split('|').find((x) => x.split(':')[1] === 'A04').split(':');
-  await evP(() => escolherPainel(atletas.find((a) => a.nome === 'A04').id));
+  await evP(() => { ['p-temp', 'p-et', 'p-rel'].forEach((k) => DOBRAS.add(k)); escolherPainel(atletas.find((a) => a.nome === 'A04').id); });
   const tp = await txtP();
-  check('painel do atleta: números e temporada com a mesma posição do ranking', ['A04', 'Temporadas', 'Etapas', 'Jogos', 'Vitórias', 'Aproveitamento', 'Nas temporadas', 'Participações'].every((x) => tp.includes(x)) && tp.includes(linhaA04[0] + 'º\n' + linhaA04[2] + ' pts'), tp.slice(0, 1200).split('\n').join(' ¦ '));
+  check('painel do atleta: números e temporada com a mesma posição do ranking', ['A04', 'Temporadas', 'Etapas', 'Jogos', 'Vitórias', 'Aproveitamento', 'Temporadas de 20', 'Etapas de 20', 'Relâmpagos de 20'].every((x) => tp.includes(x)) && tp.includes(linhaA04[0] + 'º\n' + linhaA04[2] + ' pts'), tp.slice(0, 1200).split('\n').join(' ¦ '));
   const st = await evP(() => { const s = estatisticasAtleta(atletas.find((a) => a.nome === 'A04').id); return { j: s.jogos, v: s.v, p: s.part.length }; });
   check('painel do atleta: jogos e vitórias coerentes', st.j > 0 && st.v <= st.j && st.p >= 1, JSON.stringify(st));
   await pub.screenshot({ path: SAIDA + '/publica-painel.png', fullPage: true });

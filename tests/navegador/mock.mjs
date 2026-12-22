@@ -26,6 +26,8 @@ export const MOCK = () => {
       window[f] = (...a) => { if (!window.__listasFechadas) try { DOBRAS.add(k); } catch {} return o(...a); };
     }
     if (!window.__listasFechadas) try { DOBRAS.add('backup'); } catch {}
+    // testes antigos: grupos e rankings já abertos (como "Mostrar todos")
+    if (!window.__listasFechadas) window.selPadrao = () => 'todos';
   }, 0));
   const agora = () => new Date().toISOString();
   const resumo = (l) => ({ ok: true, ...l });

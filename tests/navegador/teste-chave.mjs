@@ -57,7 +57,7 @@ try {
   check('final e 3º no centro, 3º abaixo da final', pos['🏆 Final'].x === pos['🥉 3º lugar'].x && pos['🥉 3º lugar'].y > pos['🏆 Final'].y && pos['🏆 Final'].x > pos['Semi 1'].x && pos['🏆 Final'].x < pos['Semi 2'].x, JSON.stringify(pos));
   check('Q1/Q2 à esquerda e Q3/Q4 à direita', pos.Q1.x === 0 && pos.Q2.x === 0 && pos.Q3.dir === cheia.largura && pos.Q4.dir === cheia.largura, JSON.stringify(pos));
   check('no computador a chave cabe sem rolar', cheia.cabe);
-  check('com chave formada, botão de imagem', cheia.img);
+  check('com chave formada, sem botão de imagem na aba (fica no WhatsApp do cabeçalho)', !cheia.img && (await ev(() => { abrirWhatsApp(); const r = !!document.querySelector('#modal [onclick*="abrirImagemJogos"]'); fecharModal(); return r; })));
   await page.screenshot({ path: SAIDA + '/chave-cheia.png', fullPage: true });
   const pod = await ev(() => { const c = chavePronta(), nomes = [...document.querySelectorAll('.podio-nome')].map((x) => x.innerText.replace(/\s+/g, ' ').trim());
     const dupla = (d) => d.map((i) => rawName(i)).join(' ');

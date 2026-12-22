@@ -46,7 +46,7 @@ try {
   await prepara();
   await ev(async () => { const { data } = await sb.auth.signInWithPassword({ email: 'bia@teste.local', password: 'bia123' }); usuario = data.user; verificarAcesso(); }); await espera(600);
   let t = await txt();
-  check('atleta abre direto no próprio painel', (await ev(() => view + '/' + pSec)) === 'publica/inicio' && t.includes('Bia Teste') && t.includes('você') && t.includes('Participações (1)'), (await ev(() => view + '/' + pSec)) + ' ' + t.slice(0, 900).split('\n').join(' ¦ '));
+  check('atleta abre direto no próprio painel', (await ev(() => view + '/' + pSec)) === 'publica/inicio' && t.includes('Bia Teste') && t.includes('você') && t.includes('Relâmpagos de ' + futuro.slice(0, 4) + ' (1)'), (await ev(() => view + '/' + pSec)) + ' ' + t.slice(0, 900).split('\n').join(' ¦ '));
   check('próxima etapa: data, inscrito e pago', (await prox()) === 'Próxima etapa: ' + fmt + ' - Inscrito - Pago', await prox());
   check('visita registrada ao abrir', await ev(() => (__db.visitas || []).includes('bia@teste.local')));
   check('rodapé novo', t.includes('Liga Resenha BT - Desenvolvido por Jeferson Moreno - Versão ' + (await ev(() => APP_VERSION))) && !t.includes('Página só de consulta'));

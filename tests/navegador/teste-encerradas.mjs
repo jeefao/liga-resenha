@@ -86,8 +86,9 @@ try {
   await page.screenshot({ path: SAIDA + '/encerradas-numeros.png', fullPage: true });
   // painel do atleta (inativo, só com histórico)
   await ev(() => [...document.querySelectorAll('.enc-tab a')].find((a) => a.innerText === 'Beto Antigo').click()); await espera(300);
+  await ev(() => { PANO = '2026'; DOBRAS.add('p-temp'); render(); }); await espera(200);
   t = await txt();
-  check('painel: atleta inativo com histórico abre e mostra as temporadas', t.includes('Beto Antigo') && t.includes('Temporadas encerradas') && t.includes('2º lugar de 2 • 2 rodada(s) • 30 games • saldo -2 • 4 vit. + bônus'), t.slice(0, 1200));
+  check('painel: atleta inativo com histórico abre e mostra as temporadas', t.includes('Beto Antigo') && t.includes('Temporadas de 2026') && t.includes('2º lugar de 2 • 2 rodada(s) • 30 games • saldo -2 • 4 vit. + bônus'), t.slice(0, 1200));
   check('painel: inativo aparece na lista de atletas', await ev(() => [...document.querySelectorAll('select.pub option')].some((o) => o.textContent === 'Beto Antigo')));
   // admin: temporada encerrada mostra a classificação congelada
   await ev(() => { temporadas = Object.values(__db.temporadas); abrirTemporada('e1'); }); await espera(600);

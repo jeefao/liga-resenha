@@ -59,7 +59,7 @@ try {
 
   // ---- só financeiro (ver e lançar)
   await entrarComo(['financeiro_lancar', 'financeiro_ver']);
-  check('financeiro: entra direto nas Finanças', (await ev(() => view)) === 'financas' && (await main()).includes('Finanças'));
+  check('financeiro: entra direto nas Finanças', (await ev(() => view)) === 'financas' && (await ev(() => $('lifecycle').innerText)).includes('Finanças'));
   await ev(() => { view = 'inicio'; render(); }); await espera(200);
   t = await main();
   check('financeiro: início só com Finanças e consulta, sem ligas nem painel', t.includes('cuidar das finanças') && !/Ligas para lançar|Nova liga|Temporadas|Lixeira/.test(t) && await ev(() => [...document.querySelectorAll('#main button')].some((b) => b.innerText === 'Finanças')), t.slice(0, 500));

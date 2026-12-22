@@ -4,7 +4,7 @@ import { join, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 import puppeteer from 'puppeteer-core';
 import { MOCK } from './mock.mjs';
-const RAIZ = process.argv[2], PARTE = Number(process.argv[3] || 1), PORTA = 8799;
+const RAIZ = process.argv[2], PARTE = Number(process.argv[3] || 1), PORTA = 8851;
 const srv = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
   if (p === '/sw.js' || p.startsWith('/vendor/')) { res.writeHead(200); return res.end(''); }
