@@ -178,3 +178,13 @@ Os testes rodam um PostgreSQL em memória (PGlite) e não acessam nenhum Supabas
 - Quem não ativou os avisos aparece separado, com a indicação de que não recebe.
 - Limite: 10 mensagens por hora (`push_enviar_manual`, `push_destinatarios`).
 - Aviso de pagamento pendente: agora fica no **Painel da liga**, ao lado de "Atletas inscritos", e é só do dono. A lista de inscritos mostra as tags Pago, Isento e **Falta pagamento**. O Finanças não tem mais essa opção.
+
+## Mostrar ou esconder na consulta e modo de teste (v7.30.0)
+
+- Migration `20261222000001_visibilidade_consulta.sql`: coluna `visivel` em `temporadas` e `ligas`. O que já existia ficou
+  visível; o que é criado nasce escondido. `definir_visibilidade(tipo, id, visivel)` exige a permissão "ligas" ou
+  "temporadas". As leituras dos atletas (consulta, encerradas, inscrição, pagamentos, prêmios e regulamento) só devolvem o
+  que está visível; etapa só aparece se a temporada também estiver visível. Aplicar a migration **antes** de publicar o app.
+- Modo de teste (`teste.js`): só o dono abre, em Início → Modo de teste. Uma simulação do servidor dentro do aparelho; não
+  chama o Supabase. Os dados ficam em `lr6teste:dados` no navegador. Função nova do servidor usada em temporadas ou ligas
+  precisa ser incluída também no `teste.js`.

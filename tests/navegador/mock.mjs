@@ -101,7 +101,7 @@ export const MOCK = () => {
   const rpc = {
     criar_liga(p) {
       const l = { temporada_id: null, etapa_numero: null, criado_em: agora(), id: p.p_id, nome: p.p_nome, data: p.p_data, participantes: p.p_dados.names.length, status: 'preparacao', etapa: 'cadastro', versao: 1, dados: p.p_dados, atualizado_em: agora(), excluida_em: null };
-      db.ligas[l.id] = l; return resumo(l);
+      if (window.__nasceEscondido) l.visivel = false; db.ligas[l.id] = l; return resumo(l);
     },
     salvar_liga(p) {
       const l = db.ligas[p.p_id];
@@ -123,7 +123,7 @@ export const MOCK = () => {
       Object.assign(a, { nome: norm(p.p_nome), apelido: p.p_apelido, situacao: p.p_situacao, observacoes: p.p_observacoes, lesionado: p.p_lesionado == null ? !!a.lesionado : !!p.p_lesionado, versao: a.versao + 1 });
       return { ok: true, ...a };
     },
-    criar_temporada(p) { const t = { id: p.p_id, nome: p.p_nome, inicio: p.p_inicio, status: 'andamento', regras: p.p_regras, dados: p.p_dados || {}, publica: false, versao: 1, atualizado_em: agora(), criado_em: agora() }; db.temporadas[t.id] = t; return { ok: true, ...t }; },
+    criar_temporada(p) { const t = { id: p.p_id, nome: p.p_nome, inicio: p.p_inicio, status: 'andamento', regras: p.p_regras, dados: p.p_dados || {}, publica: false, versao: 1, atualizado_em: agora(), criado_em: agora() }; if (window.__nasceEscondido) t.visivel = false; db.temporadas[t.id] = t; return { ok: true, ...t }; },
     salvar_temporada(p) { const t = db.temporadas[p.p_id]; if (t.versao !== p.p_versao_esperada) return { ok: false, conflito: true, versao_servidor: t.versao };
       for (const k of ['nome', 'inicio', 'regras', 'dados', 'status', 'publica']) if (p['p_' + k] != null) t[k] = p['p_' + k]; t.versao++; (window.__tmot ||= []).push(p.p_motivo); return { ok: true, ...t }; },
     criar_etapa(p) { if (Object.values(db.ligas).some((l) => l.temporada_id === p.p_temporada_id && l.etapa_numero === p.p_numero && !l.excluida_em)) throw { message: 'etapa_ja_existe' };
@@ -134,6 +134,8 @@ export const MOCK = () => {
       let n = 0; for (const l of Object.values(db.ligas)) if (l.temporada_id === p.p_id) { delete db.ligas[l.id]; n++; } delete db.temporadas[p.p_id]; return { ok: true, id: t.id, nome: t.nome, etapas: n }; },
     excluir_temporada(p) { const t = db.temporadas[p.p_id]; if (!t) throw { message: 'temporada_nao_encontrada' }; if (t.status !== 'arquivada') throw { message: 'temporada_nao_arquivada' };
       let n = 0; for (const l of Object.values(db.ligas)) if (l.temporada_id === p.p_id) { delete db.ligas[l.id]; n++; } delete db.temporadas[p.p_id]; return { ok: true, id: t.id, nome: t.nome, etapas: n }; },
+    // o que os testes criam nasce visível; com window.__nasceEscondido, igual ao servidor (escondido)
+    definir_visibilidade(p) { exigeAdmin(); const x = (p.p_tipo === 'liga' ? db.ligas : db.temporadas)[p.p_id]; if ((x.visivel !== false) !== p.p_visivel) { x.visivel = p.p_visivel; x.versao++; } return { ok: true, id: x.id, visivel: p.p_visivel, versao: x.versao, atualizado_em: agora() }; },
     is_admin() { return ehAdmin(); },
     meu_acesso() { return meuAcesso(); },
     solicitar_acesso(p) {
@@ -292,7 +294,7 @@ export const MOCK = () => {
     },
     temporadas_encerradas() {
       if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
-      return Object.values(db.temporadas).filter((x) => x.status === 'encerrada' && x.classificacao).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio))).map((x) => ({ id: x.id, nome: x.nome, inicio: x.inicio, classificacao: x.classificacao }));
+      return Object.values(db.temporadas).filter((x) => x.status === 'encerrada' && x.visivel !== false && x.classificacao).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio))).map((x) => ({ id: x.id, nome: x.nome, inicio: x.inicio, classificacao: x.classificacao }));
     },
     gravar_classificacao_temporada(p) {
       exigeAdmin(); const t = db.temporadas[p.p_id]; if (!t) throw { message: 'temporada_nao_encontrada' };
@@ -302,14 +304,14 @@ export const MOCK = () => {
     consulta_publica() {
       if (!ehAdmin() && !(atual && db.acessos[atual.id] && db.acessos[atual.id].status === 'aprovado')) throw { message: 'acesso_negado' };
       // mesmo formato da função do banco (migration 20261128000003)
-      const ts = Object.values(db.temporadas).filter((x) => ['andamento', 'encerrada'].includes(x.status)).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
+      const ts = Object.values(db.temporadas).filter((x) => ['andamento', 'encerrada'].includes(x.status) && x.visivel !== false).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
       const temporadas = ts.map((t) => ({ id: t.id, nome: t.nome, inicio: t.inicio, status: t.status, regras: t.regras, dados: {
         ajustes: ((t.dados || {}).ajustes || []).map((x) => ({ id: x.id, atleta_id: x.atleta_id, etapa: x.etapa, pontos: x.pontos, motivo: x.motivo })),
         datas: Object.fromEntries(Object.entries((t.dados || {}).datas || {}).filter(([k, v]) => /^\d{1,3}$/.test(k) && /^\d{4}-\d{2}-\d{2}$/.test(v))) } }));
       const vis = new Set(ts.map((t) => t.id));
       const linha = (l) => ({ id: l.id, nome: l.nome, data: l.data, status: l.status, etapa: l.etapa, temporada_id: l.temporada_id || null, etapa_numero: l.etapa_numero || null, participantes: l.participantes, versao: l.versao, atualizado_em: l.atualizado_em, excluida_em: null, dados: l.dados });
-      const etapas = Object.values(db.ligas).filter((l) => vis.has(l.temporada_id) && !l.excluida_em).sort((x, y) => x.etapa_numero - y.etapa_numero).map(linha);
-      const relampagos = Object.values(db.ligas).filter((l) => !l.temporada_id && !l.excluida_em && l.status !== 'arquivada').sort((x, y) => String(y.data).localeCompare(String(x.data))).slice(0, 30).map(linha);
+      const etapas = Object.values(db.ligas).filter((l) => vis.has(l.temporada_id) && l.visivel !== false && !l.excluida_em).sort((x, y) => x.etapa_numero - y.etapa_numero).map(linha);
+      const relampagos = Object.values(db.ligas).filter((l) => !l.temporada_id && l.visivel !== false && !l.excluida_em && l.status !== 'arquivada').sort((x, y) => String(y.data).localeCompare(String(x.data))).slice(0, 30).map(linha);
       const ids = new Set();
       etapas.forEach((l) => { (l.dados.ids || []).forEach((i) => i && ids.add(i)); [...(l.dados.subs || []), ...(l.dados.gsubs || [])].forEach((x) => x && x.atleta && x.atleta.id && ids.add(x.atleta.id)); });
       temporadas.forEach((t) => t.dados.ajustes.forEach((x) => x.atleta_id && ids.add(x.atleta_id)));

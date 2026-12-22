@@ -27,13 +27,16 @@ const SUPABASE_STUB = `
   alter default privileges in schema public grant usage, select on sequences to anon, authenticated;
 `;
 
-export async function criarBanco() {
+// visivelPadrao: nos testes o que é criado já nasce visível na consulta (no app nasce escondido: ver visibilidade.test.js)
+// ate: aplica só as migrations até esse número; aplicarResto() aplica as seguintes
+export async function criarBanco({ visivelPadrao = true, ate = '99999999999999' } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
   const dir = join(ROOT, 'migrations');
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
-    await db.exec(readFileSync(join(dir, f), 'utf8'));
-  }
+  const todas = readdirSync(dir).filter((x) => x.endsWith('.sql')).sort();
+  const aplicar = async (l) => { for (const f of l) await db.exec(readFileSync(join(dir, f), 'utf8')); };
+  await aplicar(todas.filter((f) => f.slice(0, 14) <= ate));
+  if (visivelPadrao) await db.exec('alter table public.ligas alter column visivel set default true; alter table public.temporadas alter column visivel set default true;');
   await db.exec(`insert into auth.users (id, email) values
     ('${ADMIN}', 'admin@teste.local'), ('${OUTRO}', 'outro@teste.local'), ('${SUB}', 'sub@teste.local');
     insert into public.admins (user_id, dono) values ('${ADMIN}', true);`);
@@ -50,5 +53,5 @@ export async function criarBanco() {
       throw e;
     }
   };
-  return { db, como, admin: (fn) => como('authenticated', ADMIN, fn) };
+  return { db, como, aplicarResto: () => aplicar(todas.filter((f) => f.slice(0, 14) > ate)), admin: (fn) => como('authenticated', ADMIN, fn) };
 }

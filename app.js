@@ -1,6 +1,10 @@
-const APP_VERSION='7.29.2';
+const APP_VERSION='7.30.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
+// Modo de teste (só o dono): cópia do app neste aparelho; teste.js faz o papel do servidor e nada sai daqui.
+// LS: no uso normal é o armazenamento do aparelho; no teste é só memória, para nunca misturar com as cópias reais.
+const TESTE=(()=>{try{return sessionStorage.getItem('lr6teste:ativo')==='1'}catch{return false}})(),TESTE_DADOS='lr6teste:dados';
+const LS=TESTE?Object.create({getItem(k){return Object.hasOwn(this,k)?this[k]:null},setItem(k,v){this[k]=String(v)},removeItem(k){delete this[k]}}):window.localStorage;
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
 const FORMATS={
 16:{counts:[4,4,4,4],label:'Todos os atletas avançam'},
@@ -38,8 +42,8 @@ let participacoes=null;
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const objeto=v=>v&&typeof v==='object'&&!Array.isArray(v)?JSON.parse(JSON.stringify(v)):{};
-function lsGet(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
-function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+function lsGet(k){try{return JSON.parse(LS.getItem(k))}catch{return null}}
+function lsSet(k,v){try{LS.setItem(k,JSON.stringify(v));return true}catch{return false}}
 function hoje(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 // ordem das listas: primeiro o que vem (de hoje em diante, do mais perto ao mais longe),
 // depois o que já passou (do mais recente ao mais antigo); sem data no fim
@@ -95,12 +99,14 @@ function dadosParaServidor(d=S){return JSON.parse(JSON.stringify({names:d.names,
 // Q1 = 1-2 x 15-16, Q2 = 5-6 x 11-12, Q3 = 7-8 x 9-10, Q4 = 3-4 x 13-14; Semi 1 = Q1 x Q2, Semi 2 = Q3 x Q4.
 // Ligas que já tinham placar no mata-mata antes da mudança continuam na ordem antiga.
 function ordemQuartas(d=S){const o=d.ordemChave||(Object.keys(d.finals||{}).length?'antiga':'planilha');return o==='antiga'?[[0,7],[3,4],[1,6],[2,5]]:[[0,7],[2,5],[3,4],[1,6]]}
-function metaDe(r){return {id:r.id,nome:r.nome,data:r.data,participantes:r.participantes,status:r.status,etapa:r.etapa,versao:r.versao,atualizado_em:r.atualizado_em,temporada_id:r.temporada_id||null,etapa_numero:r.etapa_numero||null}}
+function metaDe(r){return {id:r.id,nome:r.nome,data:r.data,participantes:r.participantes,status:r.status,etapa:r.etapa,versao:r.versao,atualizado_em:r.atualizado_em,temporada_id:r.temporada_id||null,etapa_numero:r.etapa_numero||null,visivel:r.visivel!==false}}
 
 /* ---------- Erros ---------- */
 function ehErroDeRede(e){return !navigator.onLine||/Failed to fetch|NetworkError|Load failed|fetch failed|network/i.test(String(e&&(e.message||e)))}
 function traduzErro(e){
   const m=String(e&&(e.message||e)||'erro desconhecido');
+  if(/nao_no_teste/.test(m))return 'isto não existe no modo de teste';
+  if(/teste_sem_espaco/.test(m))return 'o teste ficou grande demais para este aparelho; apague o teste e comece outro';
   if(ehErroDeRede(e))return 'sem conexão com o servidor';
   if(/sem_permissao/.test(m))return 'você não tem permissão para isso (fale com o dono da liga)';
   if(/rodada_com_pagamentos/.test(m))return 'esta rodada já tem pagamentos marcados; volte todos para pendente antes';
@@ -220,7 +226,7 @@ function renderSync(){
   const pend=fila.pendente?' — alterações guardadas neste aparelho':'';
   const m={
     salvando:['s-info','Salvando…'],
-    ok:['s-ok','✓ Salvo no servidor às '+fmtHora(L&&L.atualizado_em)],
+    ok:['s-ok',(TESTE?'✓ Salvo no teste às ':'✓ Salvo no servidor às ')+fmtHora(L&&L.atualizado_em)],
     pendente:['s-warn','Alterações pendentes'],
     offline:['s-warn','Sem conexão'+pend+(sync.msg?' • '+sync.msg:'')],
     erro:['s-err','Falha ao salvar: '+sync.msg+pend],
@@ -422,13 +428,13 @@ function voltarInicio(forcar=false){
 /* ---------- Login ---------- */
 // ao sair: apaga deste aparelho as cópias guardadas dos dados da liga (fica só a preferência dos avisos)
 function limparCopiasLocais(){
-  try{Object.keys(localStorage).filter(k=>k.startsWith('lr6:')&&k!=='lr6:avisos-dispensado').forEach(k=>localStorage.removeItem(k))}catch{}
+  try{Object.keys(LS).filter(k=>(k.startsWith('lr6:')||k===TESTE_DADOS)&&k!=='lr6:avisos-dispensado').forEach(k=>LS.removeItem(k))}catch{}
   lista=[];lixeira=[];atletas=[];temporadas=[];
 }
 async function sair(){
-  let pend=fila.pendente;try{pend=pend||Object.keys(localStorage).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
+  let pend=fila.pendente;try{pend=pend||Object.keys(LS).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
   if(pend){alert('Há alterações ainda não salvas no servidor neste aparelho. Conecte-se à internet e espere aparecer "Salvo no servidor" antes de sair.');return}
-  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho.'))return;
+  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho'+(LS.getItem(TESTE_DADOS)?', junto com o modo de teste':'')+'.'))return;
   await sb.auth.signOut();limparCopiasLocais();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 
@@ -442,9 +448,9 @@ const ehRestrito=()=>!!(meuAcesso&&meuAcesso.admin&&!meuAcesso.dono&&!['ligas','
 const soPlacar=()=>pode('placares')&&!pode('ligas');
 const tabsLiga=()=>soPlacar()?['Jogos','Classificação','Mata-mata','Chave']:tabs;
 // botões que gravam: função chamada no clique → permissão necessária ('dono' = só o dono)
-const ACAO_PERMISSAO={ligas:"criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle desfazerGrupoTela novoAtletaParaWO removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
+const ACAO_PERMISSAO={ligas:"mudarVisLiga criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle desfazerGrupoTela novoAtletaParaWO removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
   placares:"sortearDuplasTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao",
-  temporadas:"criarTemporada mudarStatusTemporada salvarRegras salvarRegTexto escolherRegPdf importarRegPdf removerRegPdf salvarDataPrevista adicionarAjuste removerAjuste",
+  temporadas:"mudarVisTemporada criarTemporada mudarStatusTemporada salvarRegras salvarRegTexto escolherRegPdf importarRegPdf removerRegPdf salvarDataPrevista adicionarAjuste removerAjuste",
   atletas:"abrirAtletaForm salvarAtletaForm",
   financeiro_lancar:"finAbrirLanc finSalvarLanc finExcluirLanc finBaixar finMarcar finValorPago finSalvarValorPago finCobrar finParar finValorRodada finSalvarAjustes finSalvarValorTemp finAbrirPremio finSalvarPremio finExcluirPremio finPagarPremio premLancar premConfirmar premMaisColocacao marcarPagInscrito",dono:"apagarDeVez esvaziarLixeira apagarAtleta apagarTemporada abrirUsuarios responderSenha exportarBackup"};
 const FN_PERMISSAO={};for(const [a,l] of Object.entries(ACAO_PERMISSAO))for(const f of l.split(' '))FN_PERMISSAO[f]=a;
@@ -485,7 +491,7 @@ async function verificarAcesso(){
   try{
     const {data,error}=await sb.rpc('meu_acesso');if(error)throw error;
     meuAcesso=data;aMsg='';
-    if(data&&data.logado){verificarAvisos();carregarCaixa()}
+    if(data&&data.logado&&!TESTE){verificarAvisos();carregarCaixa()}
     lsSet('lr6:acesso',data&&data.admin?data:{admin:false});
     if(data&&(data.admin||data.status==='aprovado'))sb.rpc('registrar_visita').then(()=>{},()=>{});
     if(data&&data.admin)return abrirAdministracao();
@@ -550,9 +556,9 @@ async function pedirAcesso(ev){
   catch(e){$('loginMsg').textContent='Pedido não enviado: '+traduzErro(e);btn.disabled=false}
 }
 async function sairConsulta(){
-  let pend=fila.pendente;try{pend=pend||Object.keys(localStorage).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
+  let pend=fila.pendente;try{pend=pend||Object.keys(LS).some(k=>k.startsWith('lr6:liga:')&&(lsGet(k)||{}).pendente)}catch{}
   if(pend){alert('Há alterações ainda não salvas no servidor neste aparelho. Conecte-se à internet e espere aparecer "Salvo no servidor" antes de sair.');return}
-  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho.'))return;
+  if(!confirm('Sair da conta neste aparelho? As cópias guardadas (ligas, atletas, temporadas) serão apagadas deste aparelho'+(LS.getItem(TESTE_DADOS)?', junto com o modo de teste':'')+'.'))return;
   await sb.auth.signOut();limparCopiasLocais();usuario=null;meuAcesso=null;CAIXA={itens:[],nao:0,aberto:false,carregando:false,erro:null,novos:new Set()};aModo='entrar';view='acesso';render();
 }
 function renderAcesso(){
@@ -706,7 +712,7 @@ async function carregarCaixa(){
 }
 function atualizarSino(){
   const b=$('sino'),n=$('sino-n');if(!b)return;
-  b.hidden=!sinoVisivel();if($('sair'))$('sair').hidden=!usuario||view==='acesso'||view==='carregando';
+  b.hidden=TESTE||!sinoVisivel();if($('sair'))$('sair').hidden=TESTE||!usuario||view==='acesso'||view==='carregando';
   n.hidden=!CAIXA.nao;n.textContent=CAIXA.nao>9?'9+':String(CAIXA.nao);
   b.setAttribute('aria-label',CAIXA.nao?`Avisos: ${CAIXA.nao} novo(s)`:'Avisos');
 }
@@ -930,7 +936,7 @@ async function carregarLista(){
   listaInfo={carregando:true};if(view==='inicio')render();
   carregarTemporadas();carregarGrupoAdm();
   try{
-    const {data,error}=await sb.from('ligas').select('id,nome,data,participantes,status,etapa,versao,atualizado_em,excluida_em,temporada_id,etapa_numero').order('data',{ascending:false}).order('atualizado_em',{ascending:false});
+    const {data,error}=await sb.from('ligas').select('id,nome,data,participantes,status,etapa,versao,atualizado_em,excluida_em,temporada_id,etapa_numero,visivel').order('data',{ascending:false}).order('atualizado_em',{ascending:false});
     if(error)throw error;
     lista=data.filter(x=>!x.excluida_em);lixeira=data.filter(x=>x.excluida_em);
     const ant=lsGet('lr6:lista');
@@ -947,15 +953,15 @@ async function carregarLista(){
 function pendenteNoAparelho(id){const c=lsGet(cacheKey(id));return !!(c&&c.pendente)}
 // tela inicial: uma linha por liga/temporada; tocar abre; ⋯ guarda as outras ações
 function linhaLiga(x){
-  const pend=pendenteNoAparelho(x.id),acoes=[`<button class="secondary" onclick="duplicarLiga('${x.id}')">Duplicar</button>`,
+  const pend=pendenteNoAparelho(x.id),acoes=[x.status!=='arquivada'?botaoVis(x):'',`<button class="secondary" onclick="duplicarLiga('${x.id}')">Duplicar</button>`,
     x.status==='finalizada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',true)">Arquivar</button>`:'',
     x.status==='arquivada'?`<button class="secondary" onclick="mudarArquivo('${x.id}',false)">Desarquivar</button>`:'',
     `<button class="ghost" onclick="moverParaLixeira('${x.id}')">🗑 Lixeira</button>`].join('');
-  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirLiga('${x.id}')" aria-label="Abrir ${esc(x.nome)}"><span class="linha-tit">${esc(x.nome)}</span><span class="muted">${fmtData(x.data)} • ${x.participantes} atletas • ${esc(ETAPA_LABEL[x.etapa]||x.etapa)}</span>${pend?'<span class="warn">⚠ alterações pendentes neste aparelho</span>':''}</button><span class="chip st-${x.status}">${STATUS_LABEL[x.status]||esc(x.status)}</span><details class="linha-mais"><summary aria-label="Mais ações de ${esc(x.nome)}">⋯</summary><div class="linha-menu">${acoes}</div></details></div>`;
+  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirLiga('${x.id}')" aria-label="Abrir ${esc(x.nome)}"><span class="linha-tit">${esc(x.nome)}</span><span class="muted">${fmtData(x.data)} • ${x.participantes} atletas • ${esc(ETAPA_LABEL[x.etapa]||x.etapa)}</span>${escondida(x)?'<span class="vis-linha">🔒 Só administração</span>':''}${pend?'<span class="warn">⚠ alterações pendentes neste aparelho</span>':''}</button><span class="chip st-${x.status}">${STATUS_LABEL[x.status]||esc(x.status)}</span><details class="linha-mais"><summary aria-label="Mais ações de ${esc(x.nome)}">⋯</summary><div class="linha-menu">${acoes}</div></details></div>`;
 }
 function linhaTemporada(t){
   const R=regrasCompletas(t.regras),n=lista.filter(l=>l.temporada_id===t.id).length,d=dataTemporada(t,lista);
-  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirTemporada('${t.id}')" aria-label="Abrir ${esc(t.nome)}"><span class="linha-tit">${esc(t.nome)}</span><span class="muted">${n} de ${R.etapas} etapas${d&&d>=hoje()?' • próxima '+fmtData(d):''}</span></button><span class="chip st-${t.status==='andamento'?'andamento':t.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[t.status]||esc(t.status)}</span></div>`;
+  return `<div class="linha-item"><button class="linha-abrir" onclick="abrirTemporada('${t.id}')" aria-label="Abrir ${esc(t.nome)}"><span class="linha-tit">${esc(t.nome)}</span><span class="muted">${n} de ${R.etapas} etapas${d&&d>=hoje()?' • próxima '+fmtData(d):''}</span>${escondida(t)?'<span class="vis-linha">🔒 Só administração</span>':''}</button><span class="chip st-${t.status==='andamento'?'andamento':t.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[t.status]||esc(t.status)}</span></div>`;
 }
 const linhas=l=>'<div class="linhas">'+l.join('')+'</div>';
 const maisLinhas=(tit,l)=>l.length?`<details class="mais-linhas"><summary><b>${tit} (${l.length})</b></summary>${linhas(l)}</details>`:'';
@@ -974,7 +980,8 @@ function renderInicio(){
   const relampagos=porProximidade(lista.filter(x=>!x.temporada_id)),ativas=relampagos.filter(x=>x.status!=='arquivada'),arquivadas=relampagos.filter(x=>x.status==='arquivada');
   const tOrd=porProximidade(temporadas,t=>dataTemporada(t,lista)),tAtivas=tOrd.filter(t=>t.status!=='arquivada'),tArquivadas=tOrd.filter(t=>t.status==='arquivada');
   const antiga=ligaAntigaDoAparelho();
-  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button>${ehDono()?'<button class="secondary" onclick="abrirNotificacoes()">Notificações</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}${avisoAtleta()}</section>`;
+  let h=`<section><div class="atalhos">${pode('financeiro_ver')?'<button class="secondary" onclick="abrirFinancas()">Finanças</button>':''}<button class="secondary" onclick="abrirAtletas()">Atletas</button><button class="secondary" onclick="abrirUsuarios()">Usuários${pendentesAprovacao()?` <span class="alerta" title="pessoas esperando aprovação">🔔 ${pendentesAprovacao()}</span>`:''}</button>${ehDono()?'<button class="secondary" onclick="abrirNotificacoes()">Notificações</button>':''}<button class="secondary" onclick="abrirConsulta()">Página de consulta</button><button class="secondary" onclick="atualizarInicio()" title="Buscar de novo os dados no servidor">↻ Atualizar</button>${botaoInstalar('')}</div>${meuAcesso&&meuAcesso.admin&&!ehDono()&&!TESTE?`<p class="muted" style="margin-top:10px">Suas permissões: ${PERMISSOES.filter(([k])=>pode(k)).map(([,t])=>t).join(', ')||'só consultar'}.</p>`:''}${avisoAtleta()}</section>`;
+  if(TESTE)h+=atalhosTeste();
   if(listaInfo.origem==='cache')h+=`<section class="tie-card tie-pending"><b>Sem conexão com o servidor</b><p class="muted" style="margin-top:6px">${listaInfo.em?'Mostrando a lista guardada neste aparelho em '+fmtDataHora(listaInfo.em)+'.':'Nenhuma lista guardada neste aparelho.'} (${esc(listaInfo.erro)})</p><div class="panel-actions"><button class="secondary" onclick="carregarLista()">Tentar novamente</button></div></section>`;
   if(antiga)h+=`<section class="tie-card tie-pending"><b>Liga da versão anterior encontrada neste aparelho</b>
    <p style="margin-top:6px">${antiga.d.names.length} atletas • ${esc(statusText(antiga.d))} • ${esc(antiga.d.names.slice(0,4).filter(Boolean).join(', '))}${antiga.d.names.filter(Boolean).length>4?'…':''}</p>
@@ -990,11 +997,72 @@ function renderInicio(){
     <p class="muted" style="margin-top:8px">Tudo o que acontece no app: ligas, temporadas, atletas, contas, financeiro e visitas, com quem fez e quando. Ações repetidas em poucos minutos aparecem juntas.</p>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${HIST_AREAS.map(([k,t])=>`<button class="${histApp.area===k?'':'secondary'}" style="padding:6px 10px" onclick="filtrarHistApp('${k}')">${t}</button>`).join('')}</div>
     <div style="margin-top:10px">${histItens(histApp,'maisHistApp()')}</div></details></section>`;
+  if(ehDono()&&!TESTE)h+=blocoModoTeste();
   h+=`<section><details class="mais-linhas"${dobra('backup')}><summary><b>Backups</b>${ehDono()&&!ultimoBackup()?' <span class="pg-falta chip">nunca feito</span>':''}</summary>
    <p class="muted" style="margin-top:8px">${ehDono()?`Faça um por mês e guarde fora do celular. Último neste aparelho: ${ultimoBackup()?fmtDataHora(ultimoBackup()):'nunca'}.`:'Exporte as ligas num arquivo.'} Importar sempre cria ligas novas.</p>
    <div class="panel-actions">${ehDono()?'<button onclick="exportarBackup()">Baixar backup completo</button>':''}<button class="secondary" onclick="exportarTodas()">Exportar ligas</button><button class="secondary" onclick="$('imp').click()">Importar backup</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="importarArquivo(event)"></div></details></section>`;
   h+=`<p class="muted" style="text-align:center;margin-top:14px">${usuario&&usuario.email?'Conectado como '+esc(usuario.email):''}</p>`;
   return h;
+}
+
+/* ---------- Modo de teste (entrada; o resto fica em teste.js) ---------- */
+function blocoModoTeste(){
+  const tem=!!LS.getItem(TESTE_DADOS);
+  return `<section><details class="mais-linhas"${dobra('teste')}><summary><b>🧪 Modo de teste</b>${tem?' <span class="chip st-andamento">teste guardado</span>':''}</summary><p class="muted" style="margin-top:8px">Uma cópia do app só neste aparelho, com a lista de atletas e as temporadas encerradas. Crie temporadas, sorteie e lance placares à vontade: nada vai para o servidor e os atletas não veem.</p>
+   <div class="panel-actions"><button id="btTeste" onclick="entrarTeste()">${tem?'Continuar o teste':'Entrar no modo de teste'}</button>${tem?'<button class="danger" onclick="apagarTeste()">🗑 Apagar o teste</button>':''}</div></details></section>`;
+}
+async function entrarTeste(){
+  if(ocupado||!ehDono())return;
+  if(!LS.getItem(TESTE_DADOS)){
+    ocupado=true;$('btTeste').disabled=true;
+    try{
+      const [a,t]=await Promise.all([sb.from('atletas').select('id,nome,situacao,lesionado').order('nome'),
+        sb.from('temporadas').select('id,nome,inicio,status,regras,dados,classificacao,criado_em').eq('status','encerrada')]);
+      if(a.error)throw a.error;if(t.error)throw t.error;
+      LS.setItem(TESTE_DADOS,JSON.stringify({criado_em:new Date().toISOString(),atletas:a.data,temporadas:t.data}));
+    }catch(e){alert('Não foi possível preparar o teste: '+traduzErro(e));if($('btTeste'))$('btTeste').disabled=false;return}
+    finally{ocupado=false}
+  }
+  try{sessionStorage.setItem('lr6teste:ativo','1')}catch{return alert('Este navegador não deixa abrir o modo de teste (janela anônima?).')}
+  location.reload();
+}
+function sairTeste(){try{sessionStorage.removeItem('lr6teste:ativo')}catch{}location.reload()}
+function apagarTeste(){
+  if(!confirm('Apagar o teste deste aparelho? As temporadas, ligas e placares criados no modo de teste somem. O app real não muda.'))return;
+  window.localStorage.removeItem(TESTE_DADOS);
+  if(TESTE)sairTeste();else render();
+}
+
+/* ---------- Mostrar ou esconder na consulta (o servidor é que bloqueia) ---------- */
+const escondida=x=>!!x&&x.visivel===false; // cópias antigas guardadas no aparelho não têm o campo: valem como visíveis
+const chipVis=x=>escondida(x)?'<span class="chip vis-nao">🔒 Só administração</span>':'<span class="chip vis-sim">👁 Visível na consulta</span>';
+const botaoVis=(x,cls='secondary')=>`<button class="${cls}" onclick="mudarVisLiga('${x.id}',${escondida(x)})">${escondida(x)?'Mostrar na consulta':'Esconder'}</button>`;
+function barraVis(x,fn,oque,aviso=''){
+  const e=escondida(x);
+  return `<div class="barra-vis${e?'':' on'}"><div><b>${e?'🔒 Só administração':'👁 Visível na consulta'}</b><small>${aviso||(e?`Os atletas ainda não veem esta ${oque}.`:`Os atletas veem esta ${oque}.`)}</small></div>${(fn==='mudarVisLiga'?pode('ligas'):pode('temporadas'))?`<button class="mini${e?'':' secondary'}" onclick="${fn}('${x.id}',${e})">${e?'Mostrar na consulta':'Esconder'}</button>`:''}</div>`;
+}
+async function gravarVisibilidade(tipo,id,v){
+  if(ocupado)return null;
+  if(!navigator.onLine){alert('Sem conexão. Mostrar ou esconder precisa de internet.');return null}
+  ocupado=true;
+  try{const {data,error}=await sb.rpc('definir_visibilidade',{p_tipo:tipo,p_id:id,p_visivel:v});if(error)throw error;return data}
+  catch(e){alert('Nada mudou: '+traduzErro(e));return null}
+  finally{ocupado=false}
+}
+async function mudarVisLiga(id,v){
+  if(L&&L.id===id&&view==='liga'&&(fila.pendente||enviando))return alert('Aguarde salvar as últimas alterações e tente de novo.');
+  const d=await gravarVisibilidade('liga',id,v);if(!d)return;
+  const novo={visivel:d.visivel,versao:d.versao,atualizado_em:d.atualizado_em};
+  for(const l of [lista,TE]){const x=l.find(y=>y.id===id);if(x)Object.assign(x,novo)}
+  if(L&&L.id===id){Object.assign(L,novo);gravarCache()}
+  render();carregarGrupoAdm();
+}
+async function mudarVisTemporada(id,v){
+  const d=await gravarVisibilidade('temporada',id,v);if(!d)return;
+  const novo={visivel:d.visivel,versao:d.versao,atualizado_em:d.atualizado_em};
+  const x=temporadas.find(y=>y.id===id);if(x)Object.assign(x,novo);
+  if(T&&T.id===id){Object.assign(T,novo);lsSet('lr6:temporada:'+id,{em:new Date().toISOString(),T,TE})}
+  render();carregarGrupoAdm();
 }
 
 function atualizarInicio(){carregarLista();carregarAtletas();conferirPendentes();if(histApp.aberto)carregarHistApp(histApp,'historico_app',{p_area:histApp.area||null})}
@@ -1468,7 +1536,7 @@ function calcularRanking(){
 /* Carregar */
 async function carregarTemporadas(){
   try{
-    const {data,error}=await sb.from('temporadas').select('id,nome,inicio,status,versao,regras,publica,atualizado_em').order('inicio',{ascending:false,nullsFirst:false}).order('criado_em',{ascending:false});
+    const {data,error}=await sb.from('temporadas').select('id,nome,inicio,status,versao,regras,visivel,atualizado_em').order('inicio',{ascending:false,nullsFirst:false}).order('criado_em',{ascending:false});
     if(error)throw error;
     temporadas=data;lsSet('lr6:temporadas',{em:new Date().toISOString(),lista:data});
   }catch(e){if(!/temporadas.*(does not exist|schema cache)|PGRST205/.test(String(e&&e.message)))console.warn(e)}
@@ -1481,7 +1549,7 @@ async function abrirTemporada(id){
   try{
     const [t,e]=await Promise.all([
       sb.from('temporadas').select('*').eq('id',id).single(),
-      sb.from('ligas').select('id,nome,data,status,etapa,etapa_numero,participantes,versao,excluida_em,atualizado_em,dados').eq('temporada_id',id)
+      sb.from('ligas').select('id,nome,data,status,etapa,etapa_numero,participantes,versao,excluida_em,atualizado_em,visivel,dados').eq('temporada_id',id)
     ]);
     if(t.error)throw t.error;if(e.error)throw e.error;
     T=t.data;TE=e.data;tInfo={origem:'servidor'};
@@ -1544,7 +1612,7 @@ function renderNovaTemporada(){
    <p class="muted">${temporadas[0]?'As regras vêm preenchidas com as da temporada "'+esc(temporadas[0].nome)+'". Ajuste o que quiser.':'As regras vêm preenchidas com o regulamento da 3ª temporada. Ajuste o que quiser.'}</p>
    <div class="form-grid" style="margin-top:12px"><label>Nome<input id="ntNome" maxlength="120" placeholder="Ex.: 4ª Temporada 2027"></label><label>Início<input id="ntInicio" type="date" value="${hoje()}"></label></div>
    <h3 style="margin-top:16px">Regras</h3>${regrasFormHtml(base,false)}
-   <div class="panel-actions"><button id="ntBtn" onclick="criarTemporada()">CRIAR TEMPORADA</button><button class="secondary" onclick="view='inicio';render()">Cancelar</button></div></section>`;
+   <p class="muted" style="margin-top:12px">Nasce 🔒 só para a administração. Os atletas só veem depois que você tocar em Mostrar na consulta.</p><div class="panel-actions"><button id="ntBtn" onclick="criarTemporada()">CRIAR TEMPORADA</button><button class="secondary" onclick="view='inicio';render()">Cancelar</button></div></section>`;
 }
 async function criarTemporada(){
   if(ocupado)return;
@@ -1587,6 +1655,7 @@ function renderTemporadaCabecalho(){
    <div class="topo-tit"><h2>${esc(T.nome)}</h2>${pode('temporadas')?'<button class="ghost lapis" aria-label="Editar nome e início" title="Editar nome e início" onclick="editarDadosTemporada()">✏️</button>':''}</div>
    <p class="muted">${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${enc} etapa(s) encerrada(s) • ${criadas} de ${R.etapas} criadas • <span class="chip st-${T.status==='andamento'?'andamento':T.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[T.status]||esc(T.status)}</span></p>
    ${tInfo.origem==='cache'?`<p class="warn" style="margin-top:6px">Sem conexão: mostrando a cópia guardada em ${fmtDataHora(tInfo.em)}.</p>`:''}
+   ${T.status==='arquivada'?'':barraVis(T,'mudarVisTemporada','temporada')}
    <div class="panel-actions">${acoes}</div>
    <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button></div></section>`;
 }
@@ -1610,7 +1679,7 @@ async function apagarTemporada(){
     const {data:ls,error:e2}=await sb.from('ligas').select('*').eq('temporada_id',T.id);if(e2)throw e2;
     baixarJSON(`backup-temporada-antes-de-apagar-${hoje()}-${Date.now()}.json`,{app:'liga-resenha-v6',tipo:'temporada',observacao:'Temporada apagada definitivamente',exportado_em:new Date().toISOString(),temporada:t,ligas:(ls||[]).map(x=>({liga:metaDe(x),dados:x.dados}))});
     const {data,error}=await sb.rpc('excluir_temporada',{p_id:T.id});if(error)throw error;
-    try{for(const x of ls||[]){localStorage.removeItem(cacheKey(x.id));localStorage.removeItem('lr6:aba:'+x.id)}localStorage.removeItem('lr6:temporada:'+T.id);localStorage.removeItem('lr6:taba:'+T.id)}catch{}
+    try{for(const x of ls||[]){LS.removeItem(cacheKey(x.id));LS.removeItem('lr6:aba:'+x.id)}LS.removeItem('lr6:temporada:'+T.id);LS.removeItem('lr6:taba:'+T.id)}catch{}
     temporadas=temporadas.filter(x=>x.id!==T.id);
     alert('Temporada "'+data.nome+'" apagada de vez'+(data.etapas?' ('+data.etapas+' etapa(s))':'')+'.');
     ocupado=false;sairDaTemporada();
@@ -2023,8 +2092,9 @@ function renderEtapaPublicaConteudo(){
 }
 function sairDaTemporada(){T=null;TE=[];view='inicio';render();carregarLista()}
 async function mudarStatusTemporada(st){
-  const txt={encerrada:T.status==='arquivada'?'Desarquivar a temporada?':'Encerrar a temporada? Não será possível criar novas etapas até reabrir.',andamento:'Reabrir a temporada?',arquivada:'Arquivar a temporada? Ela continua disponível para consulta.'}[st];
-  if(!confirm(txt))return;
+  const txt={encerrada:T.status==='arquivada'?'Desarquivar a temporada?':'Encerrar a temporada? Não será possível criar novas etapas até reabrir.',andamento:'Reabrir a temporada?',arquivada:'Arquivar a temporada? Ela sai da consulta dos atletas, mas continua guardada aqui.'}[st];
+  const esc0=st==='encerrada'&&T.status!=='arquivada'&&!escondida(T)?TE.filter(l=>!l.excluida_em&&escondida(l)).length:0;
+  if(!confirm(txt+(esc0?'\n\nAtenção: '+esc0+' etapa(s) escondida(s) entram na classificação final, que os atletas veem.':'')))return;
   if(st==='encerrada'&&TE.some(l=>!l.excluida_em))return encerrarComClassificacao();
   if(await salvarTemporada({p_status:st},{encerrada:'Temporada encerrada',andamento:'Temporada reaberta',arquivada:'Temporada arquivada'}[st]))render();
 }
@@ -2038,7 +2108,7 @@ async function encerrarComClassificacao(){
       desc:x.cel.map((c,i)=>c.descarte?i:-1).filter(i=>i>=0)}))};
   try{const {error}=await sb.rpc('gravar_classificacao_temporada',{p_id:T.id,p_classificacao:c});if(error)throw error}
   catch(e){return alert('A temporada não foi encerrada: '+traduzErro(e))}
-  await abrirTemporada(T.id);alert('Temporada encerrada. A classificação final foi gravada e aparece em "Temporadas encerradas" na consulta.');
+  await abrirTemporada(T.id);alert('Temporada encerrada. A classificação final foi gravada'+(escondida(T)?'. Ela só aparece para os atletas quando você tocar em Mostrar na consulta.':' e aparece em "Temporadas encerradas" na consulta.'));
 }
 function renderTemporada(){
   if(!T)return '<section><p class="muted">Carregando…</p></section>';
@@ -2082,10 +2152,10 @@ function detalheAtletaTemporada(id){
 function renderEtapasTemporada(){
   const R=regrasCompletas(T.regras),porNum=new Map(TE.filter(l=>!l.excluida_em).map(l=>[l.etapa_numero,l]));
   const aberta=T.status==='andamento';
-  let h=`<section><h2>Etapas</h2><p class="muted">Cada etapa funciona como uma liga: atletas, sorteio, jogos, classificação e mata-mata. O sorteio evita repetir no mesmo grupo quem já jogou junto nas etapas anteriores desta temporada.</p><div class="ligas-list" style="margin-top:12px">`;
+  let h=`<section><h2>Etapas</h2><p class="muted">Cada etapa funciona como uma liga: atletas, sorteio, jogos, classificação e mata-mata. O sorteio evita repetir no mesmo grupo quem já jogou junto nas etapas anteriores desta temporada.</p>${escondida(T)?'<p class="muted" style="margin-top:8px">🔒 A temporada está escondida: nenhuma etapa aparece para os atletas, nem as marcadas como visíveis.</p>':''}<div class="ligas-list" style="margin-top:12px">`;
   for(let n=1;n<=R.etapas;n++){
     const l=porNum.get(n),tags=(R.dobradas.includes(n)?'<span class="chip at-convidado">vale o dobro</span> ':'')+(R.especiais.includes(n)?'<span class="chip at-membro">especial</span>':'');
-    if(l)h+=`<div class="liga-card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>Etapa ${n}</h3><p class="muted">${fmtData(l.data)} • ${l.participantes} atletas • ${ETAPA_LABEL[l.etapa]||esc(l.etapa)}</p><div style="margin-top:4px">${tags}</div></div><span class="chip st-${l.status}">${STATUS_LABEL[l.status]||esc(l.status)}</span></div><div class="panel-actions"><button onclick="abrirLiga('${l.id}')">ABRIR</button><button class="ghost" onclick="moverParaLixeira('${l.id}')">🗑 Lixeira</button></div></div>`;
+    if(l)h+=`<div class="liga-card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>Etapa ${n}</h3><p class="muted">${fmtData(l.data)} • ${l.participantes} atletas • ${ETAPA_LABEL[l.etapa]||esc(l.etapa)}</p><div class="chips-vis">${tags}${chipVis(l)}</div></div><span class="chip st-${l.status}">${STATUS_LABEL[l.status]||esc(l.status)}</span></div><div class="panel-actions"><button onclick="abrirLiga('${l.id}')">ABRIR</button>${botaoVis(l)}<button class="ghost" onclick="moverParaLixeira('${l.id}')">🗑 Lixeira</button></div></div>`;
     else{const dp=dataPrevista(n);
       h+=`<div class="liga-card" style="opacity:.85"><div class="row" style="justify-content:space-between;align-items:center"><div><h3>Etapa ${n}</h3><div style="margin-top:4px">${tags}</div></div>${aberta?`<button class="secondary" onclick="abrirNovaEtapa(${n})">Criar</button>`:''}</div>
       ${aberta?`<label class="muted" style="display:block;margin-top:8px">Data prevista<input type="date" id="dp${n}" value="${dp}" onchange="salvarDataPrevista(${n},this.value)"></label>`:dp?`<p class="muted" style="margin-top:6px">Data prevista: ${fmtData(dp)}</p>`:''}</div>`}
@@ -2107,7 +2177,7 @@ function abrirNovaEtapa(n){
   $('modal').innerHTML=`<div class="modal-bg"><div class="modal-box"><h2>Criar etapa ${n}</h2>
    <div class="form-grid" style="margin-top:10px"><label>Data<input id="neData" type="date" value="${dataPrevista(n)||hoje()}"></label>
    <label>Quantidade de participantes<select id="neQtd">${SIZES.map(q=>`<option value="${q}">${q} atletas — ${q/4} grupos</option>`).join('')}</select></label>
-   <p class="muted">Com menos de 16 inscritos, o regulamento prevê cancelar a etapa ou fazer uma liga relâmpago (fora do ranking).</p></div>
+   <p class="muted">Com menos de 16 inscritos, o regulamento prevê cancelar a etapa ou fazer uma liga relâmpago (fora do ranking).</p><p class="muted">Nasce 🔒 só para a administração. Os atletas só veem depois que você tocar em Mostrar na consulta.</p></div>
    <div class="panel-actions"><button id="neBtn" onclick="criarEtapa(${n})">CRIAR E ESCOLHER ATLETAS</button><button class="secondary" onclick="fecharModal()">Cancelar</button></div></div></div>`;
 }
 async function criarEtapa(n){
@@ -2604,6 +2674,7 @@ function renderNova(){
    <label>Data<input id="nlData" type="date" required value="${hoje()}"></label>
    <label>Quantidade de participantes<select id="nlQtd">${SIZES.map(n=>`<option value="${n}">${n} atletas — ${n/4} grupos</option>`).join('')}</select></label>
    <p class="muted" id="nlRegra">${FORMATS[16].label}</p>
+   <p class="muted">Nasce 🔒 só para a administração. Os atletas só veem depois que você tocar em Mostrar na consulta.</p>
    <div class="panel-actions"><button type="submit" id="nlBtn">CRIAR E CADASTRAR ATLETAS</button><button type="button" class="secondary" onclick="view='inicio';render()">Cancelar</button></div>
   </form></section>`;
 }
@@ -2684,7 +2755,7 @@ async function apagarDeVez(id){
   try{
     await backupAntesDeApagar([id]);
     const {error}=await sb.rpc('excluir_definitivamente',{p_id:id});if(error)throw error;
-    try{localStorage.removeItem(cacheKey(id));localStorage.removeItem('lr6:aba:'+id)}catch{}
+    try{LS.removeItem(cacheKey(id));LS.removeItem('lr6:aba:'+id)}catch{}
   }catch(e){alert('Nada foi apagado: '+traduzErro(e))}
   finally{ocupado=false}
   carregarLista();
@@ -2699,7 +2770,7 @@ async function esvaziarLixeira(){
     const ids=lixeira.map(x=>x.id);
     await backupAntesDeApagar(ids);
     const {data,error}=await sb.rpc('esvaziar_lixeira');if(error)throw error;
-    for(const id of ids)try{localStorage.removeItem(cacheKey(id));localStorage.removeItem('lr6:aba:'+id)}catch{}
+    for(const id of ids)try{LS.removeItem(cacheKey(id));LS.removeItem('lr6:aba:'+id)}catch{}
     alert(data.apagadas+' liga(s) apagada(s) de vez.');
   }catch(e){alert('Nada foi apagado: '+traduzErro(e))}
   finally{ocupado=false}
@@ -2754,7 +2825,7 @@ function importarArquivo(ev){
 function hashTexto(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)}
 function ligaAntigaDoAparelho(){
   for(const k of LEGACY_KEYS){
-    let raw;try{raw=localStorage.getItem(k)}catch{raw=null}
+    let raw;try{raw=LS.getItem(k)}catch{raw=null}
     if(!raw)continue;
     try{const d=validarDados(JSON.parse(raw));const assinatura=hashTexto(raw);if(lsGet('lr6:antiga-ocultada')===assinatura)return null;return {k,raw,d,assinatura}}catch{}
   }
@@ -3660,7 +3731,7 @@ function renderLifecycle(){
   $('lifecycle').innerHTML=`<section class="header-card topo-liga"><div class="topo-linha"><button class="ghost" onclick="voltarInicio()">${L.temporada_id&&!ehRestrito()?'← Temporada':ehRestrito()?'← Início':'← Minhas Ligas'}</button><div class="row topo-acoes">${acoes}</div></div>
    <div class="topo-tit"><h2>${esc(L.nome)}</h2>${pode('ligas')?'<button class="ghost lapis" aria-label="Editar nome e data" title="Editar nome e data" onclick="editarDadosLiga()">✏️</button>':''}</div>
    <p class="muted">${L.etapa_numero?'Etapa '+L.etapa_numero+' da temporada • ':''}${fmtData(L.data)} • ${capacity()} atletas • <span class="chip st-${st}">${STATUS_LABEL[st]}</span></p>
-   ${st==='arquivada'?'<p class="muted" style="margin-top:6px">Liga arquivada (somente consulta). Desarquive em Minhas Ligas para corrigir.</p>':''}</section>`;
+   ${st==='arquivada'?'<p class="muted" style="margin-top:6px">Liga arquivada (somente consulta). Desarquive em Minhas Ligas para corrigir.</p>':barraVis(L,'mudarVisLiga',L.etapa_numero?'etapa':'liga',L.etapa_numero&&!escondida(L)&&escondida(temporadas.find(t=>t.id===L.temporada_id))?'Mas a temporada está escondida: os atletas ainda não veem.':'')}</section>`;
 }
 // lápis: corrige nome e data da liga (grava direto no servidor; só fecha depois da resposta)
 function editarDadosLiga(){
@@ -3988,6 +4059,7 @@ async function finPagarPremio(id){
 }
 
 function render(){GS_CACHE=null;
+  if(TESTE&&window.faixaTeste)faixaTeste();
   atualizarSino();
   renderSync();
   if(view!=='liga'&&view!=='temporada'){$('lifecycle').innerHTML='';$('nav').innerHTML='';$('nav').style.display='none'}
@@ -4058,6 +4130,12 @@ function render(){GS_CACHE=null;
 
 /* ---------- Início do app ---------- */
 async function iniciar(){
+  if(TESTE){
+    view='carregando';render();
+    try{await new Promise((ok,erro)=>{const e=document.createElement('script');e.src=LR_RAIZ+'teste.js';e.onload=ok;e.onerror=()=>erro(new Error('teste.js'));document.head.appendChild(e)});sb=criarServidorTeste()}
+    catch{alert('Não foi possível abrir o modo de teste. Voltando ao app normal.');return sairTeste()}
+    usuario={id:'teste',email:''};return verificarAcesso();
+  }
   if(!window.supabase||!window.supabase.createClient){view='erro';render();return}
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'lr6-auth'}});
   sb.auth.onAuthStateChange((ev,session)=>{
@@ -4068,7 +4146,7 @@ async function iniciar(){
   let session=null;
   try{const r=await sb.auth.getSession();session=r.data&&r.data.session}catch{}
   usuario=session&&session.user;
-  let temSessaoGuardada=false;try{temSessaoGuardada=!!localStorage.getItem('lr6-auth')}catch{}
+  let temSessaoGuardada=false;try{temSessaoGuardada=!!LS.getItem('lr6-auth')}catch{}
   if(usuario||(temSessaoGuardada&&!navigator.onLine))verificarAcesso();else{view='acesso';render()}
 }
 window.addEventListener('online',()=>{if(view==='liga'&&fila.pendente)tentarNovamente();if(view==='inicio')carregarLista()});
