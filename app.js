@@ -1,4 +1,4 @@
-const APP_VERSION='7.29.1';
+const APP_VERSION='7.29.2';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 const LEGACY_KEYS=['resenha16-evento-20261114-v4','resenha16-evento-20261114-v3'];
@@ -1784,10 +1784,10 @@ function rankingGeral(ano){
   return lin;
 }
 let RG_ANO=null;
-const RG_SUPER=16,RG_TIT=40,RG_VALE=2027;
+const RG_SUPER=16,RG_TIT=35,RG_VALE=2027;
 const CONV_ETAPAS=3,CONV_FORA=1;
 // Titular / Reserva / Convidado pelo Ranking Geral do ano.
-// Titulares: os 40 primeiros membros do grupo (empate na 40ª posição: todos ficam titulares).
+// Titulares: os 35 primeiros membros do grupo (empate na 35ª posição: todos ficam titulares).
 // Membros sem pontos no ano entram depois de quem pontuou, na ordem do Ranking Geral do ano anterior.
 // Convidado pontua normalmente, mas não ocupa vaga de titular nem da Super Liga.
 let GS_CACHE=null;
