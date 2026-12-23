@@ -75,7 +75,7 @@ try {
   await (await page.$('.ranking-geral')).screenshot({ path: SAIDA + '/ranking-geral.png' });
   await ev(() => irSecaoPublica('temporadas')); await espera(300);
   check('mostra a mais recente primeiro, com regras', t.includes('3 rodadas • contam as 2 melhores • rodada 3 vale o dobro'));
-  check('tabela: F na falta, descartada apagada e total', await ev(() => { const l = [...document.querySelectorAll('.enc-tab tbody tr')]; return l.length === 2 && l[1].children[2].innerText === 'F' && l[0].children[2].classList.contains('enc-desc') && l[0].querySelector('.enc-tot').innerText === '42'; }));
+  check('tabela: 0 na falta, descartada apagada e total', await ev(() => { const l = [...document.querySelectorAll('.enc-tab tbody tr')]; return l.length === 2 && l[1].children[2].innerText === '0' && l[0].children[2].classList.contains('enc-desc') && l[0].querySelector('.enc-tot').innerText === '42'; }));
   check('top 3 destacado', await ev(() => document.querySelector('.enc-tab tbody tr td').classList.contains('enc-top')));
   await page.screenshot({ path: SAIDA + '/encerradas-pontos.png', fullPage: true });
   await ev(() => [...document.querySelectorAll('.enc-abas button')].find((b) => b.innerText === '1ª Temporada 2026').click()); await espera(200);

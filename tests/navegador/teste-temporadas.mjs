@@ -74,9 +74,9 @@ try {
 
   // Temporada pela tela
   await ev(() => { view = 'nova-temporada'; render(); }); await espera(100);
-  check('nova temporada vem com regras padrão', (await ev(() => [$('rgEtapas').value, $('rgDobradas').value, $('rgDescartes').value, $('rgEspeciais').value].join('|'))) === '10|5|1|3, 7');
+  check('nova temporada vem com regras padrão', (await ev(() => [$('rgEtapas').value, $('rgDobradas').value, $('rgDescartes').value, $('rgEspeciais').value].join('|'))) === '10|5|0|3, 7');
   await page.type('#ntNome', 'Temporada Teste');
-  await ev(() => { $('rgEtapas').value = 3; $('rgDobradas').value = '2'; $('rgAusencia').value = 'minimo'; });
+  await ev(() => { $('rgEtapas').value = 3; $('rgDobradas').value = '2'; $('rgDescartes').value = 1; $('rgAusencia').value = 'minimo'; });
   await page.click('#ntBtn'); await espera(500);
   check('temporada aberta na aba Etapas', (await ev(() => view + '/' + tTab)) === 'temporada/Etapas' && (await txt()).includes('Etapa 3'));
   // cria etapa 1 pela tela
@@ -105,8 +105,21 @@ try {
   await ev(() => { tTab = 'Regras'; render(); }); await ev(() => { $('rgDescartes').value = 0; }); await ev(() => salvarRegras()); await espera(400);
   check('sem descarte: A04 = 27+54−5 = 76', (await ev(() => calcularRanking().linhas.find((x) => x.id === 'a4').total)) === 76);
   await ev(() => { tTab = 'Ranking'; render(); }); await espera(100);
-  check('tabela do ranking na tela', (await txt()).includes('E2') && (await ev(() => document.querySelectorAll('.rk tr').length)) === 18);
-  await page.screenshot({ path: SAIDA + '/ranking.png' });
+  check('tabela do ranking na tela', (await txt()).includes('E2') && (await ev(() => document.querySelectorAll('.rk .rk-linha').length)) === 17);
+  const etsRk = () => ev(() => [...document.querySelectorAll('.rk-linha:first-child .rk-ets small')].map((x) => x.textContent).join('|'));
+  check('ranking: etapas e Aj. só porque há ajuste, sem V/SG/GP', (await etsRk()) === 'E1|E2|E3|Aj.' && await ev(() => !/SG|GP/.test(document.querySelector('.rk').textContent)), await etsRk());
+  check('ranking: lista única, todos na ordem, com posição e total', await ev(() => { const l = calcularRanking().linhas, d = [...document.querySelectorAll('.rk-linha')]; return d.length === l.length && d.every((x, i) => x.querySelector('.rg-nome').textContent === l[i].nome && x.querySelector('.rg-pts').textContent === String(l[i].total) && x.querySelector('.rg-pos').textContent === l[i].pos + 'º'); }));
+  check('ranking: falta mostra só o número, sem F', await ev(() => [...document.querySelectorAll('.rk-ets b')].every((x) => /^(–|-?\d+)$/.test(x.textContent))));
+  check('ranking: etapa dobrada destacada', await ev(() => document.querySelectorAll('.rk-ets .rk-dob').length === document.querySelectorAll('.rk-linha').length));
+  check('ranking: nome sem sublinhado e etapas sem itálico', await ev(() => getComputedStyle(document.querySelector('.rk .rg-nome a')).textDecorationLine === 'none' && [...document.querySelectorAll('.rk-ets *')].every((x) => getComputedStyle(x).fontStyle === 'normal')));
+  check('ranking: sem ajuste, a coluna Aj. some', await ev(() => { const a = T.dados.ajustes; T.dados.ajustes = []; render(); const r = !document.querySelector('.rk').textContent.includes('Aj.'); T.dados.ajustes = a; render(); return r; }));
+  check('ranking: sem medalha e sem descarte nas regras, nada riscado e total com tudo', await ev(() => { const im = imagemRanking().svg(1, 1), r = document.querySelector('.rk'); return !/🥇|🥈|🥉/.test(r.textContent + im) && !/line-through|descarte/.test(im) && !r.querySelector('.rk-desc') && !/descart/i.test(r.textContent) && calcularRanking().linhas.every((x) => x.total === x.cel.reduce((s, c) => s + (c.valor || 0), 0) + x.aj); }));
+  const img = await ev(async () => { let arq; navigator.canShare = () => true; navigator.share = async (o) => { arq = o.files[0]; }; await abrirWhatsAppRanking(); const nomes = calcularRanking().linhas.every((x) => document.querySelector('#rkPrevia').textContent.includes(x.nome)), logo = !!document.querySelector('#rkPrevia image'); await compartilharImagemRanking(); const b = await createImageBitmap(arq); const el = document.querySelector('#rkPrevia'), l = calcularRanking().linhas; return { cab: el.textContent.includes('RANKING DA TEMPORADA') && el.textContent.includes(T.nome.toUpperCase()) && l.every((x) => x.cel.every((c, i) => el.textContent.includes('E' + (i + 1)))) && !/patrocin/i.test(el.textContent), nomes, logo, nome: arq.name, w: b.width, dados: await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(arq); }) }; });
+  check('imagem do ranking: cabeçalho, etapas e sem patrocinador por enquanto', img.cab);
+  check('imagem do ranking: todos os atletas, logo e PNG compartilhado', img.nomes && img.logo && img.w === 1800 && img.nome === 'ranking-temporada-teste.png', JSON.stringify([img.nomes, img.logo, img.w, img.nome]));
+  (await import('node:fs')).writeFileSync(SAIDA + '/ranking-whats.png', Buffer.from(img.dados, 'base64'));
+  await ev(() => fecharModal());
+  await page.screenshot({ path: SAIDA + '/ranking.png', fullPage: true });
   await ev(() => detalheAtletaTemporada('a0')); await espera(100);
   check('detalhe do atleta', (await txt()).includes('3 vitória(s), 1 bônus 6×0, 1º lugar = 16'));
   await ev(() => fecharModal());
@@ -126,6 +139,9 @@ try {
   await ev(() => { wOp.classif = true; $('wTexto').value = textoWhatsApp(wOp); });
   check('whats: classificação opcional', (await ev(() => $('wTexto').value)).includes('1º A00 — 3V, saldo +12'));
   await page.screenshot({ path: SAIDA + '/whats.png' });
+  check('folhas de grupos e chaveamento com a logo', await ev(async () => { abrirImagemJogos('ambas'); await new Promise((r) => setTimeout(r, 300)); return document.querySelectorAll('#tjPrevia image').length >= 2; }));
+  await ev(() => { abrirWhatsApp(); });
+  await ev(() => { wOp.classif = true; $('wTexto').value = textoWhatsApp(wOp); });
   console.log('----- TEXTO -----\n' + (await ev(() => $('wTexto').value)).split('\n').slice(0, 22).join('\n'));
   await ev(() => { fecharModal(); });
   const wr = await ev(async () => { await abrirTemporada(L.temporada_id); return textoRankingTemporada(); });
@@ -138,7 +154,7 @@ try {
   const tidP = await ev(() => Object.values(__db.temporadas)[0].id);
   await ev((id) => abrirTemporada(id), tidP); await espera(400);
   await ev(() => { tTab = 'Ranking'; render(); }); await espera(50);
-  check('botão copiar link da página de consulta', (await txt()).includes('Copiar link da página de consulta') && !(await txt()).includes('Ligar página pública'));
+  check('sem botão de copiar link da página de consulta', !(await txt()).includes('Copiar link') && !(await txt()).includes('Ligar página pública'));
   const rkAdmin = await ev(() => calcularRanking().linhas.map((x) => x.pos + ':' + x.nome + ':' + x.total).join('|'));
   // datas previstas: temporada passa a ter 5 etapas; marca a data da 4 pela tela
   await ev(async () => { await salvarTemporada({ p_regras: { ...T.regras, etapas: 5 } }, 'Teste: 5 etapas'); tTab = 'Etapas'; render(); }); await espera(100);

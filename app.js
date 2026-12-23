@@ -1,4 +1,4 @@
-const APP_VERSION='7.30.0';
+const APP_VERSION='7.31.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 // Modo de teste (só o dono): cópia do app neste aparelho; teste.js faz o papel do servidor e nada sai daqui.
@@ -923,7 +923,7 @@ function renderUsuarios(){
   let h=`<section><button class="ghost" onclick="voltarInicio()">← Minhas Ligas</button><h2 style="margin-top:12px">Usuários do app</h2></section>`;
   const fim=`<section><h3>Sobre as contas</h3>
    <p class="muted">Atletas que criaram conta no app. Só os aprovados veem a página de consulta. As senhas não ficam visíveis (o servidor guarda só uma versão embaralhada); quem esquecer pede uma senha nova no app e ela aparece aqui para você aprovar (ou defina uma senha provisória).</p>
-   <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button><button class="secondary" onclick="carregarAcessos()">↻ Atualizar</button></div></section>`+renderAvisos();
+   <div class="panel-actions"><button class="secondary" onclick="carregarAcessos()">↻ Atualizar</button></div></section>`+renderAvisos();
   if(acessosInfo.erro)return h+`<section class="tie-card tie-pending"><b>Não foi possível carregar</b><p class="muted" style="margin-top:6px">${esc(acessosInfo.erro)}</p></section>`+fim;
   if(acessosInfo.carregando&&!acessos.length)return h+'<section><p class="muted">Carregando…</p></section>'+fim;
   h+=`<section><h2>Aguardando aprovação (${pend.length})</h2>${pend.length?'<div class="ligas-list">'+pend.map(cartaoAcesso).join('')+'</div>':'<p class="muted">Nenhum pedido novo.</p>'}</section>`;
@@ -1412,7 +1412,7 @@ async function vincularCadastro(){
 }
 
 /* ---------- Temporadas ---------- */
-const REGRAS_PADRAO={etapas:10,dobradas:[5],descartes:1,ausencia:'zero',especiais:[3,7],confronto_direto:true,
+const REGRAS_PADRAO={etapas:10,dobradas:[5],descartes:0,ausencia:'zero',especiais:[3,7],confronto_direto:true,
   pontos:{vitoria:1,bonus_6x0:1,derrota_0x6:-1,posicao:[12,10,7,5],quartas:[1,1],semi:[1,2],terceiro:[1,1],final:[3,3]}};
 const T_STATUS={andamento:'Em andamento',encerrada:'Encerrada',arquivada:'Arquivada'};
 const tTabs=['Ranking','Etapas','Ajustes','Regras','Regulamento'];
@@ -1656,16 +1656,10 @@ function renderTemporadaCabecalho(){
    <p class="muted">${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${enc} etapa(s) encerrada(s) • ${criadas} de ${R.etapas} criadas • <span class="chip st-${T.status==='andamento'?'andamento':T.status==='encerrada'?'finalizada':'arquivada'}">${T_STATUS[T.status]||esc(T.status)}</span></p>
    ${tInfo.origem==='cache'?`<p class="warn" style="margin-top:6px">Sem conexão: mostrando a cópia guardada em ${fmtDataHora(tInfo.em)}.</p>`:''}
    ${T.status==='arquivada'?'':barraVis(T,'mudarVisTemporada','temporada')}
-   <div class="panel-actions">${acoes}</div>
-   <div class="panel-actions"><button class="secondary" onclick="copiarLinkPublico()">🔗 Copiar link da página de consulta</button></div></section>`;
+   <div class="panel-actions">${acoes}</div></section>`;
 }
 /* ---------- Página pública (só consulta) ---------- */
 // um endereço só: o login decide se abre a administração (administrador) ou a consulta (atleta aprovado)
-const linkPublico=()=>new URL(LR_RAIZ,location.href).href;
-async function copiarLinkPublico(){
-  const u=linkPublico();
-  try{await navigator.clipboard.writeText(u);alert('Link copiado:\n'+u)}catch{prompt('Copie o link da página pública:',u)}
-}
 // Apaga de vez uma temporada arquivada (com todas as etapas). Baixa um backup antes; sem backup, nada é apagado.
 async function apagarTemporada(){
   if(!T||T.status!=='arquivada'||ocupado)return;
@@ -2004,11 +1998,11 @@ function tabelaEncerrada(c,link){
   if(ENC.modo==='numeros'){
     return `<div class="enc-tab"><table><thead><tr><th>#</th><th class="enc-nome">Atleta</th><th>Rodadas</th><th>Games</th><th>Saldo</th><th>${encVit(c)}</th><th class="enc-tot">Pontos</th></tr></thead><tbody>${L.map(x=>`<tr>${pos(x)}<td class="enc-nome">${nome(x)}</td><td>${(x.rod||[]).filter(r=>r&&!r[4]).length}</td><td>${x.games??'–'}</td><td>${x.saldo==null?'–':sinal(x.saldo)}</td><td>${x.vitorias??'–'}</td><td class="enc-tot">${x.pontos}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const cab=Array.from({length:n},(_,i)=>`<th>R${i+1}${dob.has(i+1)?'<small>×2</small>':''}</th>`).join('');
+  const cab=Array.from({length:n},(_,i)=>`<th${dob.has(i+1)?' class="rk-dob"':''}>R${i+1}${dob.has(i+1)?'<small>×2</small>':''}</th>`).join('');
   return `<div class="enc-tab"><table><thead><tr><th>#</th><th class="enc-nome">Atleta</th>${cab}<th class="enc-tot">Total</th></tr></thead><tbody>${L.map(x=>{const d=new Set(x.desc||[]);
     return `<tr>${pos(x)}<td class="enc-nome">${nome(x)}</td>${Array.from({length:n},(_,i)=>{const r=(x.rod||[])[i];
-      if(!r||r[4])return `<td class="enc-f${d.has(i)?' enc-desc':''}" title="Falta">F${r&&r[0]?'<small>'+r[0]+'</small>':''}</td>`;
-      return `<td${d.has(i)?' class="enc-desc" title="Descartada"':''}>${r[0]}</td>`}).join('')}<td class="enc-tot">${x.pontos}</td></tr>`}).join('')}</tbody></table></div>`;
+      const cl=[dob.has(i+1)?'rk-dob':'',d.has(i)?'enc-desc':''].filter(Boolean).join(' ');
+      return `<td${cl?` class="${cl}"`:''}${d.has(i)?' title="Descartada"':''}>${r&&r[0]||0}</td>`}).join('')}<td class="enc-tot">${x.pontos}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 function blocoEncerradas(link,lista){
   let l=lista||encLista();if(!l.length)return '';
@@ -2025,7 +2019,7 @@ function blocoEncerradas(link,lista){
     <p class="enc-info"><b>${esc(t.nome)}</b><span class="muted">${info}</span></p>
     <div class="enc-abas">${b('pontos','Pontos por rodada')}${b('numeros','Games e vitórias')}</div>
     ${tabelaEncerrada(c,link)}
-    <p class="muted enc-leg">${ENC.modo==='pontos'?'F = falta • número apagado = rodada descartada':c.origem==='planilha'?'Vit. + bônus: vitórias somadas aos bônus de 6×0 e de avanço de fase, como na planilha da liga.':'Games e saldo somam todos os jogos da temporada.'}</p>${lista?'':'</details>'}</section>`;
+    <p class="muted enc-leg">${ENC.modo==='pontos'?'Número apagado = rodada descartada':c.origem==='planilha'?'Vit. + bônus: vitórias somadas aos bônus de 6×0 e de avanço de fase, como na planilha da liga.':'Games e saldo somam todos os jogos da temporada.'}</p>${lista?'':'</details>'}</section>`;
 }
 function linhaEncerrada(t,id){
   const x=t.classificacao.linhas.find(l=>l.atleta_id===id);if(!x)return '';
@@ -2119,21 +2113,23 @@ function renderTemporada(){
   if(tTab==='Regulamento')return renderRegulamento(pode('temporadas'));
   return '';
 }
-function celulaRanking(c){
-  if(c.tipo==='futura')return '<td class="muted">–</td>';
-  const t=c.tipo==='ausente'?'F':'';
-  return `<td class="${c.descarte?'desc':''} ${c.tipo==='andamento'?'parcial':''} ${c.tipo==='ausente'?'aus':''}" title="${c.tipo==='ausente'?'Falta':''}${c.descarte?' (descartada)':''}">${c.valor}${t?'<small>'+t+'</small>':''}</td>`;
+// os 3 primeiros têm só o número da posição em dourado: sem medalha, para não parecer premiação antes do fim
+const top3=x=>x.pos<=3&&x.total>0;
+function etapaRanking(c,n,dobrada){
+  const cl=[dobrada?'rk-dob':'',c.descarte?'rk-desc':'',c.tipo==='futura'?'muted':''].filter(Boolean).join(' ');
+  return `<span${cl?` class="${cl}"`:''}${c.descarte?' title="Descartada"':''}><small>E${n}</small><b>${c.tipo==='futura'?'–':c.valor}</b></span>`;
 }
+// Mesmo estilo do Ranking Geral: um cartão por atleta, com as etapas embaixo do nome
 function renderRankingTemporada(){
   if(tInfo.carregando&&!TE.length)return '<section><p class="muted">Carregando…</p></section>';
-  const {R,linhas,semVinculo,encerradas}=calcularRanking();
-  let h=`<section><h2>Ranking</h2><p class="muted">${encerradas} de ${R.etapas} etapas encerradas.${R.dobradas.length?' Etapa(s) '+R.dobradas.join(', ')+' valem o dobro.':''} ${R.descartes?R.descartes+' descarte(s) (riscados)'+(encerradas<R.etapas?' — provisório até a última etapa':'')+'.':'Sem descarte.'} Falta (F) vale ${R.ausencia==='minimo'?pontosMinimos(R):0}. Valores em itálico: etapa em andamento.</p>`;
-  if(semVinculo.length)h+=`<p class="warn" style="margin-top:8px">⚠ ${semVinculo.map(x=>'Etapa '+x.n+': '+x.qtd+' nome(s) sem vínculo com o cadastro').join(' • ')} — esses nomes não entram no ranking. Abra a etapa, aba Atletas, e use "Vincular ao cadastro".</p>`;
-  if(!linhas.length)return h+'<p class="muted" style="margin-top:10px">Ainda não há resultados. Crie a primeira etapa na aba Etapas.</p></section>';
-  h+=`<div class="tabela-rolagem"><table class="rk"><tr><th>#</th><th class="rk-nome">Atleta</th>${Array.from({length:R.etapas},(_,i)=>`<th>E${i+1}${R.dobradas.includes(i+1)?'<small>×2</small>':''}</th>`).join('')}<th>Aj.</th><th>Total</th><th title="Vitórias na temporada">V</th><th title="Saldo de games">SG</th><th title="Games pró">GP</th></tr>
-   ${linhas.map(x=>`<tr><td>${x.pos}º</td><td class="rk-nome"><a href="#" onclick="detalheAtletaTemporada('${x.id}');return false">${esc(x.nome)}</a>${x.situacao==='convidado'?' <span class="chip at-convidado">conv.</span>':''}</td>${x.cel.map(celulaRanking).join('')}<td>${x.aj||''}</td><td><b>${x.total}</b></td><td>${x.v}</td><td>${x.sg>0?'+':''}${x.sg}</td><td>${x.gp}</td></tr>`).join('')}
-   </table></div><p class="muted" style="margin-top:8px">Toque no nome para ver os pontos de cada etapa. Desempate no total: vitórias (V), saldo de games (SG) e games pró (GP) da temporada; depois a maior pontuação numa etapa e o maior número de vitórias numa etapa. Empate em tudo: mesma posição.</p><div class="panel-actions"><button class="secondary" onclick="abrirWhatsAppRanking()">📤 Enviar ranking no WhatsApp</button></div></section>`;
-  return h;
+  const {R,linhas,semVinculo,encerradas}=calcularRanking(),lider=Math.max(1,...linhas.map(x=>x.total));
+  const temAj=((T.dados&&T.dados.ajustes)||[]).length>0;
+  const info=[`${encerradas} de ${R.etapas} etapas encerradas`,R.descartes?`${R.descartes} descarte(s)${encerradas<R.etapas?', provisório até a última etapa':''}`:''].filter(Boolean).join(' • ');
+  let h=`<section class="ranking-geral rk"><div class="rg-hero"><h2>Ranking</h2><p>${info}</p>${linhas.length?'<button class="secondary mini" style="margin-top:10px" onclick="abrirWhatsAppRanking()">📤 Enviar no WhatsApp</button>':''}</div>`;
+  if(semVinculo.length)h+=`<p class="warn" style="margin:8px 14px 0">⚠ ${semVinculo.map(x=>'Etapa '+x.n+': '+x.qtd+' nome(s) sem vínculo com o cadastro').join(' • ')} — esses nomes não entram no ranking. Abra a etapa, aba Atletas, e use "Vincular ao cadastro".</p>`;
+  if(!linhas.length)return h+'<p class="muted rg-nota">Ainda não há resultados. Crie a primeira etapa na aba Etapas.</p></section>';
+  h+=`<ul class="rg-lista">${linhas.map(x=>`<li class="rg-linha rk-linha${top3(x)?' rk-top':''}"><span class="rg-pos">${x.pos}º</span><div class="rg-info"><div class="rg-topo"><div class="rg-nome"><a href="#" onclick="detalheAtletaTemporada('${x.id}');return false">${esc(x.nome)}</a></div>${x.situacao==='convidado'?'<span class="rg-tag rg-c">Convidado</span>':''}</div>${x.total>0?`<div class="rg-barra"><i style="width:${Math.max(4,Math.round(x.total/lider*100))}%"></i></div>`:''}</div><span class="rg-pts">${x.total}</span><div class="rk-ets">${x.cel.map((c,i)=>etapaRanking(c,i+1,R.dobradas.includes(i+1))).join('')}${temAj?`<span title="Ajustes"><small>Aj.</small><b>${x.aj||'–'}</b></span>`:''}</div></li>`).join('')}</ul>`;
+  return h+`<p class="muted rg-nota">${R.dobradas.length?'<span class="rk-cor"></span> vale o dobro • ':''}${R.descartes?'<s>riscado</s> = descartada • ':''}toque no nome para ver os detalhes.</p></section>`;
 }
 function detalheAtletaTemporada(id){
   const {R,linhas}=calcularRanking(),x=linhas.find(l=>l.id===id);if(!x)return;
@@ -2144,7 +2140,7 @@ function detalheAtletaTemporada(id){
     let txt=c.tipo==='ausente'?'Falta':`Grupo: ${d.v} vitória(s)${d.b?', '+d.b+' bônus 6×0':''}${d.dz?', '+d.dz+' derrota(s) 0×6':''}${d.posicao?', '+d.posicao+'º lugar':', posição pendente'} = ${d.grupo}${d.mata?' • Mata-mata ('+d.mataTxt.join(', ')+') = '+d.mata:''}`;
     return `<tr><td>E${n}</td><td>${txt}${c.mult>1?' • vale o dobro':''}${c.tipo==='andamento'?' • em andamento':''}</td><td class="${c.descarte?'desc':''}">${c.valor}</td></tr>`;
   }).join('');
-  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>${esc(x.nome)}</h2><p class="muted">${x.pos}º lugar • ${x.total} pontos</p>
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>${esc(x.nome)}</h2><p class="muted">${x.pos}º lugar • ${x.total} pontos</p><p class="muted">Desempate: ${x.v} vitória(s) • saldo de games ${sinal(x.sg)} • ${x.gp} games pró</p>
    <table style="margin-top:10px"><tr><th>Etapa</th><th>Detalhe</th><th>Pts</th></tr>${linhasEt||'<tr><td colspan="3" class="muted">Sem etapas.</td></tr>'}
    ${aj.map(a=>`<tr><td>Ajuste</td><td>${esc(a.motivo)}${a.etapa?' (etapa '+a.etapa+')':''}</td><td>${a.pontos}</td></tr>`).join('')}</table>
    <div class="panel-actions"><button class="secondary" onclick="fecharModal()">Fechar</button></div></div></div>`;
@@ -2516,8 +2512,55 @@ function textoRankingTemporada(){
   out.push('','_Liga Resenha_');
   return out.join('\n');
 }
-function abrirWhatsAppRanking(){
+// Imagem do ranking (em pé): cabeçalho da liga e uma linha por atleta, em uma coluna só.
+// Ficam vazios, à espera dos patrocinadores: o canto direito do cabeçalho e a faixa de baixo (RK_PATROC de altura).
+const RK_W=1200,RK_PATROC=230;
+function imagemRanking(){
+  const {R,linhas,encerradas}=calcularRanking(),temAj=((T.dados&&T.dados.ajustes)||[]).length>0;
+  const M=36,CW=RK_W-2*M,CH=56,LH=CH+7,LY=428,H=LY+linhas.length*LH+RK_PATROC,c=RK_W/2,meio='text-anchor="middle"';
+  const nCel=R.etapas+(temAj?1:0),X0=M+372,X1=RK_W-M-122,w=(X1-X0)/nCel,cx=k=>X0+w*k+w/2,tam=Math.min(25,w*.48);
+  let s=`<defs><linearGradient id="rkOuro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe9b0"/><stop offset=".55" stop-color="#e3b64e"/><stop offset="1" stop-color="#b98a2b"/></linearGradient>
+   <linearGradient id="rkFio"><stop offset="0" stop-color="#e3b64e" stop-opacity="0"/><stop offset=".5" stop-color="#e3b64e"/><stop offset="1" stop-color="#e3b64e" stop-opacity="0"/></linearGradient></defs>`;
+  s+=`<rect width="${RK_W}" height="${H}" fill="#0a1730"/>`+fLogo(M,22,228,210);
+  const fio=y=>`<rect x="${c-270}" y="${y}" width="540" height="2" fill="url(#rkFio)"/><path d="M${c} ${y-5}l7 6-7 6-7-6z" fill="#e3b64e"/>`;
+  s+=fio(78)+fT(c,143,T.nome.toUpperCase(),48,`fill="url(#rkOuro)" ${meio}`,540)+fio(172);
+  s+=fT(c,296,'RANKING DA TEMPORADA',56,`fill="url(#rkOuro)" font-family="Georgia,'Times New Roman',serif" letter-spacing="3" ${meio}`);
+  s+=fT(c,342,`${encerradas} de ${R.etapas} etapas${R.descartes&&encerradas<R.etapas?' • descarte provisório':''}`,24,`font-weight="400" fill="#b6c2d6" ${meio}`);
+  // nomes das colunas, uma vez só
+  s+=fT(M+84,LY-16,'Atleta',21,'fill="#b6c2d6"')+fT(RK_W-M-61,LY-16,'Total',21,`fill="#f4c85a" ${meio}`);
+  for(let k=0;k<nCel;k++){const d=R.dobradas.includes(k+1)&&k<R.etapas;s+=fT(cx(k),LY-16,k<R.etapas?'E'+(k+1):'Aj.',Math.min(21,w*.42),`fill="${d?'#7dd3fc':'#b6c2d6'}" ${meio}`)+(d?fT(cx(k),LY-40,'×2',18,`fill="#7dd3fc" ${meio}`):'')}
+  linhas.forEach((x,i)=>{
+    const y=LY+i*LH,base=y+37,conv=x.situacao==='convidado',maxN=X0-(M+84)-12-(conv?56:0);
+    s+=`<rect x="${M+1}" y="${y+1}" width="${CW-2}" height="${CH-2}" rx="12" fill="#1a2f55" stroke="#2b4470" stroke-width="2"/>`;
+    s+=fT(M+42,base,x.pos+'º',24,`fill="${top3(x)?'#f4c85a':'#cdd6e4'}" ${meio}`);
+    s+=fT(M+84,base,x.nome,27,'fill="#fff"',maxN);
+    if(conv)s+=fT(M+84+Math.min(fLarg(x.nome,27),maxN)+8,base,'conv.',18,'font-weight="400" fill="#b6c2d6"');
+    x.cel.forEach((e,k)=>{
+      if(R.dobradas.includes(k+1))s+=`<rect x="${cx(k)-w/2+3}" y="${y+7}" width="${w-6}" height="${CH-14}" rx="8" fill="#1f6d94"/>`;
+      const futura=e.tipo==='futura';
+      s+=fT(cx(k),base,futura?'–':e.valor,tam,`${futura?'fill="#6f83a6"':e.descarte?'font-weight="400" text-decoration="line-through" fill="#a9b6cc"':'fill="#fff"'} ${meio}`);
+    });
+    if(temAj)s+=fT(cx(R.etapas),base,x.aj||'–',tam,`fill="${x.aj?'#fff':'#6f83a6'}" ${meio}`);
+    s+=fT(RK_W-M-61,y+40,x.total,34,`fill="#f4c85a" ${meio}`);
+  });
+  return {h:H,svg:(w,h)=>`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${RK_W} ${H}" width="${w}" height="${h}" font-family="Arial,Helvetica,sans-serif">${s}</svg>`};
+}
+async function abrirWhatsAppRanking(){
+  await carregarLogo();
+  const im=imagemRanking();
   $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>Ranking no WhatsApp</h2>
+   <div class="panel-actions"><button onclick="compartilharImagemRanking()">🖼 ENVIAR IMAGEM</button><button class="secondary" onclick="abrirTextoRanking()">Enviar como texto</button><button class="secondary" onclick="fecharModal()">Fechar</button></div>
+   <p class="muted" id="tjMsg"></p><div id="rkPrevia" style="margin-top:10px;border-radius:10px;overflow:hidden;aspect-ratio:${RK_W}/${im.h}">${im.svg('100%','100%')}</div></div></div>`;
+}
+async function compartilharImagemRanking(){
+  const m=$('tjMsg');if(m)m.textContent='Gerando imagem…';
+  try{
+    const im=imagemRanking(),k=Math.min(1.5,Math.sqrt(15e6/(RK_W*im.h))),W=Math.round(RK_W*k),H=Math.round(im.h*k); // limite do iPhone: 16 milhões de pontos
+    await enviarImagens([new File([await svgPng(im.svg(W,H),W,H)],`ranking-${slug(T.nome)}.png`,{type:'image/png'})],T.nome,m);
+  }catch(e){if(m)m.textContent='Não foi possível gerar a imagem: '+traduzErro(e)}
+}
+function abrirTextoRanking(){
+  $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>Ranking em texto</h2>
    <textarea id="wTexto" rows="16" style="margin-top:10px;font-size:13px">${esc(textoRankingTemporada())}</textarea><p class="muted" id="wMsg">Você pode editar o texto antes de enviar.</p>
    <div class="panel-actions"><button onclick="compartilharTexto()">ENVIAR</button><button class="secondary" onclick="copiarTexto()">Copiar</button><button class="secondary" onclick="fecharModal()">Fechar</button></div></div></div>`;
 }
@@ -2527,12 +2570,21 @@ function abrirWhatsAppRanking(){
 // a imagem PNG compartilhada e a página impressa, então as duas saem iguais.
 let impSel='grupos',impPlacar=false;
 const F_AZ='#1f3864',F_AZ2='#2f5597',F_OURO='#ffc000',F_VERDE='#4e8f2f',F_W=281,F_H=192;
-function logoDoApp(){return document.querySelector('.logo-wrap img')}
+// A logo vai embutida na imagem (o SVG convertido em PNG não carrega arquivos de fora)
+let logoData='';
+async function carregarLogo(){
+  if(logoData)return;
+  try{
+    const r=await fetch('logo.png');if(!r.ok)return;
+    const b=await r.blob();
+    logoData=await new Promise((ok,falha)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=falha;f.readAsDataURL(b)});
+  }catch{} // sem a logo, a imagem sai assim mesmo
+}
 let fMed=null;
 function fLarg(t,tam){if(!fMed){fMed=document.createElement('canvas').getContext('2d');fMed.font='bold 100px Arial'}return fMed.measureText(String(t)).width*tam/100}
 // Texto SVG; se passar da largura máxima, é comprimido para caber
 function fT(x,y,t,tam,o='',max=0){const lg=max&&fLarg(t,tam)>max?` textLength="${max}" lengthAdjust="spacingAndGlyphs"`:'';return `<text x="${x}" y="${y}" font-size="${tam}"${/font-weight/.test(o)?'':' font-weight="700"'} ${o}${lg}>${esc(String(t))}</text>`}
-function fLogo(x,y,w,h){const l=logoDoApp();return l&&l.src?`<image x="${x}" y="${y}" width="${w}" height="${h}" href="${l.src}" xlink:href="${l.src}" preserveAspectRatio="xMidYMid meet"/>`:''}
+function fLogo(x,y,w,h){return logoData?`<image x="${x}" y="${y}" width="${w}" height="${h}" href="${logoData}" preserveAspectRatio="xMidYMid meet"/>`:''}
 function fCabecalho(titulo){
   const sub=`${fmtData(L.data).replace(/&[^;]+;/g,'')} • ${capacity()} atletas${L.etapa_numero?' • Etapa '+L.etapa_numero:''}`;
   const pw=fLarg(titulo,4.4)+14,px=F_W-pw;
@@ -2617,15 +2669,19 @@ function folhaSvg(tipo,w,h,m=0){return fSvg(F_TIPOS[tipo].corpo(impPlacar),w,h,m
 // Converte a folha em PNG (2480 px de largura, boa para WhatsApp e impressão)
 function folhaPng(tipo){
   const W=2480,H=Math.round(W*(F_H+2*F_M)/(F_W+2*F_M));
+  return svgPng(folhaSvg(tipo,W,H,F_M),W,H);
+}
+function svgPng(svg,W,H){
   return new Promise((ok,falha)=>{
     const img=new Image();
     img.onload=()=>{try{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);c.toBlob(b=>b?ok(b):falha(new Error('não foi possível gerar a imagem')),'image/png')}catch(e){falha(e)}};
     img.onerror=()=>falha(new Error('não foi possível gerar a imagem'));
-    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(folhaSvg(tipo,W,H,F_M));
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   });
 }
 function abrirImagemJogos(sel){
   if(!S.drawn)return alert('Faça o sorteio dos grupos primeiro.');
+  if(!logoData)carregarLogo().then(()=>{if(logoData)atualizarPreviaJogos()});
   impSel=sel||(chaveAtual()?'chave':'grupos');
   const temPlacar=totalGroupGames()>0||Object.keys(S.finals||{}).length>0;
   if(!temPlacar)impPlacar=false;
@@ -2648,9 +2704,13 @@ async function compartilharImagemJogos(){
   let arqs;
   try{arqs=await Promise.all(tiposEscolhidos().map(async t=>new File([await folhaPng(t)],`${F_TIPOS[t].arquivo}-${slug(L.nome)}.png`,{type:'image/png'})))}
   catch(e){if(m)m.textContent='Não foi possível gerar a imagem: '+traduzErro(e);return}
+  await enviarImagens(arqs,L.nome,m);
+}
+// Abre o compartilhar do celular; onde não existe, baixa os arquivos
+async function enviarImagens(arqs,titulo,m){
   if(m)m.textContent='';
   if(navigator.canShare&&navigator.canShare({files:arqs})){
-    try{await navigator.share({files:arqs,title:L.nome});return}catch(e){if(e&&e.name==='AbortError')return}
+    try{await navigator.share({files:arqs,title:titulo});return}catch(e){if(e&&e.name==='AbortError')return}
   }
   for(const f of arqs){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
   if(m)m.textContent=arqs.length>1?'Imagens baixadas. Envie pelo WhatsApp como foto.':'Imagem baixada. Envie pelo WhatsApp como foto.';
