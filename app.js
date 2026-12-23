@@ -1,4 +1,4 @@
-const APP_VERSION='7.31.0';
+const APP_VERSION='7.31.1';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 // Modo de teste (só o dono): cópia do app neste aparelho; teste.js faz o papel do servidor e nada sai daqui.
@@ -2549,15 +2549,14 @@ async function abrirWhatsAppRanking(){
   await carregarLogo();
   const im=imagemRanking();
   $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>Ranking no WhatsApp</h2>
-   <div class="panel-actions"><button onclick="compartilharImagemRanking()">🖼 ENVIAR IMAGEM</button><button class="secondary" onclick="abrirTextoRanking()">Enviar como texto</button><button class="secondary" onclick="fecharModal()">Fechar</button></div>
+   <div class="panel-actions">${botoesImagem('compartilharImagemRanking','ENVIAR IMAGEM')}<button class="secondary" onclick="abrirTextoRanking()">Enviar como texto</button><button class="secondary" onclick="fecharModal()">Fechar</button></div>
    <p class="muted" id="tjMsg"></p><div id="rkPrevia" style="margin-top:10px;border-radius:10px;overflow:hidden;aspect-ratio:${RK_W}/${im.h}">${im.svg('100%','100%')}</div></div></div>`;
 }
-async function compartilharImagemRanking(){
-  const m=$('tjMsg');if(m)m.textContent='Gerando imagem…';
-  try{
+function compartilharImagemRanking(modo){
+  return entregarImagens(modo,T.nome,async()=>{
     const im=imagemRanking(),k=Math.min(1.5,Math.sqrt(15e6/(RK_W*im.h))),W=Math.round(RK_W*k),H=Math.round(im.h*k); // limite do iPhone: 16 milhões de pontos
-    await enviarImagens([new File([await svgPng(im.svg(W,H),W,H)],`ranking-${slug(T.nome)}.png`,{type:'image/png'})],T.nome,m);
-  }catch(e){if(m)m.textContent='Não foi possível gerar a imagem: '+traduzErro(e)}
+    return [new File([await svgPng(im.svg(W,H),W,H)],`ranking-${slug(T.nome)}.png`,{type:'image/png'})];
+  });
 }
 function abrirTextoRanking(){
   $('modal').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)fecharModal()"><div class="modal-box"><h2>Ranking em texto</h2>
@@ -2692,28 +2691,42 @@ function abrirImagemJogos(sel){
    ${temPlacar?`<label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" ${impPlacar?'checked':''} onchange="impPlacar=this.checked;atualizarPreviaJogos()" style="width:20px;height:20px"> Mostrar os placares já lançados</label>`:''}
    <div id="tjPrevia" style="margin-top:10px;display:grid;gap:8px"></div>
    <p class="muted" id="tjMsg"></p>
-   <div class="panel-actions"><button onclick="compartilharImagemJogos()">🖼 COMPARTILHAR IMAGEM</button><button class="secondary" onclick="imprimirTabelaJogos()">🖨 Imprimir / PDF</button><button class="secondary" onclick="fecharModal()">Fechar</button></div></div></div>`;
+   <div class="panel-actions">${botoesImagem('compartilharImagemJogos','COMPARTILHAR IMAGEM')}<button class="secondary" onclick="imprimirTabelaJogos()">🖨 Imprimir / PDF</button><button class="secondary" onclick="fecharModal()">Fechar</button></div></div></div>`;
   atualizarPreviaJogos();
 }
 function atualizarPreviaJogos(){
   const d=$('tjPrevia');if(!d)return;
   d.innerHTML=tiposEscolhidos().map(t=>`<div style="background:#fff;border-radius:8px;overflow:hidden;aspect-ratio:${F_W+2*F_M}/${F_H+2*F_M}">${folhaSvg(t,'100%','100%',F_M)}</div>`).join('');
 }
-async function compartilharImagemJogos(){
-  const m=$('tjMsg');if(m)m.textContent='Gerando imagem…';
-  let arqs;
-  try{arqs=await Promise.all(tiposEscolhidos().map(async t=>new File([await folhaPng(t)],`${F_TIPOS[t].arquivo}-${slug(L.nome)}.png`,{type:'image/png'})))}
-  catch(e){if(m)m.textContent='Não foi possível gerar a imagem: '+traduzErro(e);return}
-  await enviarImagens(arqs,L.nome,m);
+function compartilharImagemJogos(modo){
+  if(modo==='copiar'&&tiposEscolhidos().length>1){$('tjMsg').textContent='Só dá para copiar uma imagem por vez. Escolha Grupos ou Chaveamento, ou use Baixar.';return}
+  return entregarImagens(modo,L.nome,()=>Promise.all(tiposEscolhidos().map(async t=>new File([await folhaPng(t)],`${F_TIPOS[t].arquivo}-${slug(L.nome)}.png`,{type:'image/png'}))));
 }
-// Abre o compartilhar do celular; onde não existe, baixa os arquivos
-async function enviarImagens(arqs,titulo,m){
-  if(m)m.textContent='';
-  if(navigator.canShare&&navigator.canShare({files:arqs})){
-    try{await navigator.share({files:arqs,title:titulo});return}catch(e){if(e&&e.name==='AbortError')return}
-  }
-  for(const f of arqs){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-  if(m)m.textContent=arqs.length>1?'Imagens baixadas. Envie pelo WhatsApp como foto.':'Imagem baixada. Envie pelo WhatsApp como foto.';
+// Computador (mouse): copiar e colar no WhatsApp Web. Celular: janela de compartilhar.
+const noComputador=()=>matchMedia('(hover:hover) and (pointer:fine)').matches;
+function botoesImagem(fn,rotulo){
+  if(!noComputador())return `<button onclick="${fn}()">🖼 ${rotulo}</button>`;
+  const copia=typeof ClipboardItem!=='undefined'&&navigator.clipboard&&navigator.clipboard.write;
+  return `${copia?`<button onclick="${fn}('copiar')">📋 COPIAR IMAGEM</button>`:''}<button class="${copia?'secondary':''}" onclick="${fn}('baixar')">⬇ Baixar imagem</button>`;
+}
+async function entregarImagens(modo,titulo,gerar){
+  const m=$('tjMsg'),diz=x=>{if(m)m.textContent=x};
+  diz('Gerando imagem…');
+  const p=gerar();
+  try{
+    if(modo==='copiar'){
+      const png=p.then(a=>a[0]);
+      try{await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);return diz('✓ Imagem copiada. Abra a conversa no WhatsApp e cole com Ctrl+V.')}
+      catch(e){await png;return diz('O navegador não deixou copiar. Use Baixar imagem.')}
+    }
+    const arqs=await p;
+    diz('');
+    if(modo!=='baixar'&&navigator.canShare&&navigator.canShare({files:arqs})){
+      try{await navigator.share({files:arqs,title:titulo});return}catch(e){if(e&&e.name==='AbortError')return}
+    }
+    for(const f of arqs){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+    diz(arqs.length>1?'Imagens baixadas. Envie pelo WhatsApp como foto.':'Imagem baixada. Envie pelo WhatsApp como foto.');
+  }catch(e){diz('Não foi possível gerar a imagem: '+traduzErro(e))}
 }
 // Folhas A4 deitadas para imprimir ou salvar em PDF e preencher à mão
 function imprimirTabelaJogos(){

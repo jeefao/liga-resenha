@@ -117,6 +117,18 @@ try {
   const img = await ev(async () => { let arq; navigator.canShare = () => true; navigator.share = async (o) => { arq = o.files[0]; }; await abrirWhatsAppRanking(); const nomes = calcularRanking().linhas.every((x) => document.querySelector('#rkPrevia').textContent.includes(x.nome)), logo = !!document.querySelector('#rkPrevia image'); await compartilharImagemRanking(); const b = await createImageBitmap(arq); const el = document.querySelector('#rkPrevia'), l = calcularRanking().linhas; return { cab: el.textContent.includes('RANKING DA TEMPORADA') && el.textContent.includes(T.nome.toUpperCase()) && l.every((x) => x.cel.every((c, i) => el.textContent.includes('E' + (i + 1)))) && !/patrocin/i.test(el.textContent), nomes, logo, nome: arq.name, w: b.width, dados: await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(arq); }) }; });
   check('imagem do ranking: cabeçalho, etapas e sem patrocinador por enquanto', img.cab);
   check('imagem do ranking: todos os atletas, logo e PNG compartilhado', img.nomes && img.logo && img.w === 1800 && img.nome === 'ranking-temporada-teste.png', JSON.stringify([img.nomes, img.logo, img.w, img.nome]));
+  // computador: copiar (Ctrl+V no WhatsApp Web) e baixar; celular: janela de compartilhar
+  await browser.defaultBrowserContext().overridePermissions(`http://127.0.0.1:${PORTA}`, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']); await page.bringToFront();
+  const pc = await ev(async () => { const mm = window.matchMedia; const bot = () => [...document.querySelectorAll('#modal button')].map((b) => b.innerText).join('|'); let share = 0; navigator.share = async () => { share++; };
+    window.matchMedia = () => ({ matches: false }); await abrirWhatsAppRanking(); const cel = bot();
+    window.matchMedia = () => ({ matches: true }); await abrirWhatsAppRanking(); const comp = bot();
+    await compartilharImagemRanking('copiar'); const msg = $('tjMsg').textContent; const it = (await navigator.clipboard.read())[0], b = await createImageBitmap(await it.getType('image/png'));
+    let baixou = ''; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { baixou = this.download; }; await compartilharImagemRanking('baixar'); HTMLAnchorElement.prototype.click = c;
+    const w = navigator.clipboard.write; navigator.clipboard.write = async () => { throw new Error('x'); }; await compartilharImagemRanking('copiar'); const neg = $('tjMsg').textContent; delete navigator.clipboard.write;
+    window.matchMedia = mm; return { cel, comp, msg, w: b.width, baixou, neg, share }; });
+  check('celular: botão de enviar; PC: copiar e baixar', pc.cel.startsWith('🖼 ENVIAR IMAGEM') && pc.comp.startsWith('📋 COPIAR IMAGEM|⬇ Baixar imagem') && !pc.comp.includes('ENVIAR IMAGEM'), JSON.stringify(pc));
+  check('PC: a imagem vai para a área de transferência, sem abrir a janela', pc.msg.includes('✓ Imagem copiada') && pc.w === 1800 && pc.share === 0, JSON.stringify(pc));
+  check('PC: baixar salva o arquivo; cópia negada avisa', pc.baixou === 'ranking-temporada-teste.png' && pc.neg.includes('Use Baixar imagem'), JSON.stringify(pc));
   (await import('node:fs')).writeFileSync(SAIDA + '/ranking-whats.png', Buffer.from(img.dados, 'base64'));
   await ev(() => fecharModal());
   await page.screenshot({ path: SAIDA + '/ranking.png', fullPage: true });
@@ -139,7 +151,7 @@ try {
   await ev(() => { wOp.classif = true; $('wTexto').value = textoWhatsApp(wOp); });
   check('whats: classificação opcional', (await ev(() => $('wTexto').value)).includes('1º A00 — 3V, saldo +12'));
   await page.screenshot({ path: SAIDA + '/whats.png' });
-  check('folhas de grupos e chaveamento com a logo', await ev(async () => { abrirImagemJogos('ambas'); await new Promise((r) => setTimeout(r, 300)); return document.querySelectorAll('#tjPrevia image').length >= 2; }));
+  check('folhas de grupos e chaveamento com a logo', await ev(async () => { abrirImagemJogos('ambas'); await new Promise((r) => setTimeout(r, 300)); const logos = document.querySelectorAll('#tjPrevia image').length >= 2; compartilharImagemJogos('copiar'); return logos && $('tjMsg').textContent.includes('uma imagem por vez'); }));
   await ev(() => { abrirWhatsApp(); });
   await ev(() => { wOp.classif = true; $('wTexto').value = textoWhatsApp(wOp); });
   console.log('----- TEXTO -----\n' + (await ev(() => $('wTexto').value)).split('\n').slice(0, 22).join('\n'));
