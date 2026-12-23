@@ -43,10 +43,10 @@ try {
   // aba Ranking Geral
   await ev(() => irSecaoPublica('geral')); await espera(300);
   await ev(() => irSecaoPublica('superliga')); await espera(300);
-  check('aba Super Liga depois de Ranking Geral, explica vaga, grupos, mata-mata e troféus', await ev(() => { const abas = [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join(); const t = document.querySelector('.super-liga').innerText; return abas.includes('Ranking Geral,Super Liga') && t.includes('16 primeiros') && document.querySelectorAll('.sl-grupo').length === 4 && document.querySelector('.sl-grupo').innerText.includes('1º') && t.includes('Semifinal 1') && t.includes('Final') && !t.includes('3º lugar') && t.includes('Campeões') && t.includes('Finalistas'); }));
-  await ev(() => [...document.querySelectorAll('.sl-troca button')].find((b) => b.innerText === 'Super Consolation').click()); await espera(150);
+  check('aba Super Liga depois de Ranking Geral, explica vaga, grupos, mata-mata e troféus', await ev(() => { const abas = [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join(); const t = document.querySelector('.super-liga').innerText; return abas.includes('Ranking Geral,Super Liga,Super Consolation') && !document.querySelector('.sl-troca') && t.includes('16 primeiros') && document.querySelectorAll('.sl-grupo').length === 4 && document.querySelector('.sl-grupo').innerText.includes('1º') && t.includes('Semifinal 1') && t.includes('Final') && !t.includes('3º lugar') && t.includes('Campeões') && t.includes('Finalistas'); }));
+  await ev(() => [...document.querySelectorAll('button.pub')].find((b) => b.innerText === 'Super Consolation').click()); await espera(150);
   check('Super Consolation: 17º ao 32º, mesmo formato, sem premiação inventada', await ev(() => { const t = document.querySelector('.super-liga').innerText, g = document.querySelector('.sl-grupo').innerText; return t.includes('17º ao 32º') && ['17º', '21º', '25º', '29º'].every((x) => g.includes(x)) && t.includes('Semifinal 1') && !t.includes('troféu'); }));
-  await ev(() => { SLSEC = 'super'; render(); }); await espera(150);
+  await ev(() => irSecaoPublica('superliga')); await espera(150);
   await (await page.$('.super-liga')).screenshot({ path: SAIDA + '/super-liga.png' });
   await ev(() => irSecaoPublica('geral')); await espera(300);
   check('ranking geral: começa fechado, só com os anos para escolher', await ev(() => !document.querySelector('.rg-linha') && [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join() === '2026' && document.querySelector('.ranking-geral').innerText.includes('Escolha o ano')));

@@ -1,4 +1,4 @@
-const APP_VERSION='7.33.0';
+const APP_VERSION='7.34.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 // Modo de teste (só o dono): cópia do app neste aparelho; teste.js faz o papel do servidor e nada sai daqui.
@@ -1753,7 +1753,7 @@ const emConsulta=()=>view.startsWith('publica');
 let PUB={temporadas:[],etapas:[],atletas:[],relampagos:[]},pSec='inicio',pTab='Ranking',pInfo={},pOrigem=null;
 // PROX: próxima liga/etapa; PSIT: situação do atleta da conta nela (minha_situacao); pAtleta: painel aberto
 let PROX=null,PSIT=null,pAtleta=null;
-const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos'],['geral','Ranking Geral'],['superliga','Super Liga']];
+const P_SECOES=[['inicio','Painel'],['rodada','Rodada atual'],['temporadas','Temporadas'],['relampagos','Relâmpagos'],['geral','Ranking Geral'],['superliga','Super Liga'],['consolation','Super Consolation']];
 async function abrirConsulta(){
   view='carregando';render();
   try{
@@ -2023,14 +2023,13 @@ function blocoRankingGeral(){
    <p><b>🔵 Super Consolation:</b> os ${RG_CONS} seguintes do grupo (${RG_SUPER+1}º ao ${RG_SUPER+RG_CONS}º) jogam no mesmo formato, para mais gente participar.</p>
    <p class="muted">Pontos: soma das temporadas do ano (a atual entra com os pontos de agora). Empate: mais vitórias, depois maior saldo, mais etapas jogadas e maior pontuação numa etapa; se continuar empatado, a organização decide.</p></div></section>`;
 }
-let SLSEC='super';
-function blocoSuperLiga(){
-  const cons=SLSEC==='cons',ini=cons?RG_SUPER:0,b=(k,t)=>`<button class="${SLSEC===k?'':'secondary '}pub mini" onclick="SLSEC='${k}';render()">${t}</button>`;
+// cons: Super Consolation (mesmo formato, 16 atletas seguintes)
+function blocoSuperLiga(cons=false){
+  const ini=cons?RG_SUPER:0;
   const pote=n=>n<=4?1:n<=8?2:n<=12?3:4;
   const grupos=['A','B','C','D'].map((g,i)=>`<div class="sl-grupo"><h4>Grupo ${g}</h4>${[i+1,i+5,i+9,i+13].map((n,k)=>`<div class="sl-at${k?'':' sl-cab'}"><span class="sl-pote sl-p${pote(n)}">${n+ini}º</span>${k?'do ranking':'cabeça de chave'}</div>`).join('')}</div>`).join('');
   const dupla=(t,d)=>`<div class="sl-dupla"><b>${t}</b><span>${d}</span></div>`;
   return `<section class="super-liga${cons?' sl-cons':''}">
-   <div class="sl-troca">${b('super','Super Liga')}${b('cons','Super Consolation')}</div>
    <div class="sl-hero"><div class="sl-trofeu">${cons?'🏅':'🏆'}</div><h2>${cons?'SUPER CONSOLATION':'SUPER LIGA RESENHA'}</h2><p>${cons?`O torneio do ${RG_SUPER+1}º ao ${RG_SUPER+RG_CONS}º do ano`:'O torneio dos 16 melhores do ano'}</p><p class="sl-quando">Primeira edição: fim de ${RG_VALE}</p></div>
    <div class="sl-bloco"><h3>Como garantir a vaga</h3>
     <p>Jogue as temporadas do ano e some pontos no <b>Ranking Geral</b>. Quando acabar a última temporada do ano, ${cons?`os <b>16 primeiros do grupo</b> vão para a Super Liga e os <b>16 seguintes</b> (${RG_SUPER+1}º ao ${RG_SUPER+RG_CONS}º) jogam o Super Consolation`:'os <b>16 primeiros do grupo</b> no ranking estão na Super Liga'}. Convidado não entra, a não ser que já tenha entrado no grupo (chegando na semifinal).</p>
@@ -3245,15 +3244,28 @@ function dividirPorConfronto(b){
 function key(scope,block){return scope+':'+block.map(x=>x.i).sort((a,b)=>a-b).join(',')}
 function order(scope,block){let ids=block.map(x=>x.i),chosen=(S.breaks||{})[key(scope,block)]||[];return chosen.filter(i=>ids.includes(i))}
 function sorted(scope,list){return blocks(list.sort(cmp)).flatMap(b=>{let o=order(scope,b);return [...b].sort((a,c)=>(o.includes(a.i)?o.indexOf(a.i):99)-(o.includes(c.i)?o.indexOf(c.i):99)||a.i-c.i)})}
-function pending(scope,list,limit=list.length){return blocks(list).some(b=>list.indexOf(b[0])<limit&&b.length>1&&order(scope,b).length<b.length-1)}
+// Mata-mata: as duplas são os lugares 1+2, 3+4, 5+6… da classificação geral. Se só faltam dois empatados
+// e os dois lugares são da mesma dupla, eles jogam juntos de qualquer jeito. Devolve o número da dupla ou 0.
+function duplaEmpatada(scope,list,b){
+  if(scope[0]!=='r')return 0;
+  const k=+scope.slice(1),counts=FORMATS[capacity()].counts,feitos=order(scope,b).length,i=list.indexOf(b[0])+feitos;
+  if(b.length-feitos!==2||i+2>counts[k])return 0;
+  const antes=counts.slice(0,k).reduce((t,c,j)=>t+Math.min(c,groupIndexes().filter(g=>membrosDoGrupo(g).length>j).length),0);
+  return (antes+i)%2?0:(antes+i)/2+1;
+}
+// empate que ainda precisa da decisão do organizador
+function faltaDesempate(scope,list,b){return b.length>1&&order(scope,b).length<b.length-1&&!duplaEmpatada(scope,list,b)}
+function pending(scope,list,limit=list.length){return blocks(list).some(b=>list.indexOf(b[0])<limit&&faltaDesempate(scope,list,b))}
 function groupDone(g){return games(g).every(m=>valid(S.scores[m.id]))}
 function groupPending(){return groupIndexes().some(g=>pending('g'+g,rank(g)))}
 function listsGeneral(){let r=groupIndexes().map(rank);return [0,1,2,3].map(k=>sorted('r'+k,r.map(x=>x[k]).filter(Boolean)))}
 function tieUI(scope,list,limit=list.length){
   return blocks(list).filter(b=>b.length>1&&list.indexOf(b[0])<limit).map(b=>{
-    let o=order(scope,b),left=b.filter(x=>!o.includes(x.i)),done=left.length<=1,k=key(scope,b);
+    let o=order(scope,b),left=b.filter(x=>!o.includes(x.i)),dp=duplaEmpatada(scope,list,b),done=left.length<=1||dp,k=key(scope,b);
+    const junta=dp?`${pair(left.map(x=>x.i))} já formam a Dupla ${dp}: não precisa desempatar`:'';
+    if(dp&&!o.length)return `<div class="tie-ok tie-dupla"><span>🤝 <b>Empatados, mas jogam juntos.</b> ${junta}.</span></div>`;
     // resolvido: uma linha só com a ordem final (o admin ainda pode refazer)
-    if(done)return `<div class="tie-ok"><span><b>✓ Desempate resolvido:</b> ${[...o,...left.map(x=>x.i)].map(name).join(', ')}</span>${S.status==='drawn'&&!ehPublica()?`<button class="ghost mini" onclick="resetTie('${k}')">Refazer desempate</button>`:''}</div>`;
+    if(done)return `<div class="tie-ok"><span><b>✓ Desempate resolvido:</b> ${(dp?o:[...o,...left.map(x=>x.i)]).map(name).join(', ')}${dp?`. 🤝 ${junta}.`:''}</span>${S.status==='drawn'&&!ehPublica()?`<button class="ghost mini" onclick="resetTie('${k}')">Refazer desempate</button>`:''}</div>`;
     return `<section class="tie-card tie-pending"><b>${ehPublica()?'Empate':'EMPATE — precisa resolver'}</b><p style="margin-top:8px">${b.map(x=>name(x.i)).join(' • ')}</p>${o.length?'<p class="muted" style="margin-top:8px">Ordem definida: '+o.map(i=>esc(rawName(i))).join(' → ')+'</p>':''}${ehPublica()?'<p class="muted" style="margin-top:8px">Aguardando a definição do desempate.</p>':`<p class="muted" style="margin-top:8px">Selecione quem venceu ${left.length===2?'o desempate':'a próxima posição do desempate'}:</p><div class="row" style="margin-top:6px">${left.map(x=>`<button onclick="chooseTie('${k}',${x.i})" ${S.status!=='drawn'?'disabled':''}>${name(x.i)} venceu</button>`).join('')}</div>`}${o.length&&S.status==='drawn'&&!ehPublica()?`<div class="row" style="margin-top:10px"><button class="secondary" onclick="resetTie('${k}')">Refazer desempate</button></div>`:''}</section>`
   }).join('')
 }
@@ -3271,7 +3283,7 @@ function changeTie(k){
 }
 function chooseTie(k,i){if(!changeTie(k))return;let o=S.breaks[k]||[];if(!o.includes(i))S.breaks[k]=[...o,i];persist([{tipo:'desempate',descricao:'Desempate manual — '+escopoTexto(k)+': '+rawName(i)+' à frente'}]);render()}
 function resetTie(k){if(!changeTie(k))return;delete S.breaks[k];persist([{tipo:'desempate',descricao:'Desempate refeito — '+escopoTexto(k)}]);render()}
-function tieRow(scope,list,x,limit=list.length){let b=blocks(list).find(b=>b.some(y=>y.i===x.i));return list.indexOf(b[0])<limit&&b.length>1&&order(scope,b).length<b.length-1?' class="highlight-tie"':''}
+function tieRow(scope,list,x,limit=list.length){let b=blocks(list).find(b=>b.some(y=>y.i===x.i));return list.indexOf(b[0])<limit&&faltaDesempate(scope,list,b)?' class="highlight-tie"':''}
 function complete(){return groupIndexes().every(g=>games(g).every(m=>valid(S.scores[m.id])))}
 // Nome curto para o placar: primeiro nome + inicial do último sobrenome (JEFERSON M.).
 // Se dois atletas da liga ficarem iguais, usa o sobrenome inteiro.
@@ -3958,7 +3970,7 @@ function renderPodio(c){
 // prévia da chave com a classificação de agora; quem está em empate ainda sem definição aparece como "Definir empate"
 function chavePrevia(){
   if(!S.drawn||!totalGroupGames())return null;
-  const lists=listsGeneral(),counts=FORMATS[capacity()].counts,ind=new Set(),aberto=(sc,l,b,lim)=>b.length>1&&l.indexOf(b[0])<lim&&order(sc,b).length<b.length-1;
+  const lists=listsGeneral(),counts=FORMATS[capacity()].counts,ind=new Set(),aberto=(sc,l,b,lim)=>l.indexOf(b[0])<lim&&faltaDesempate(sc,l,b);
   groupIndexes().forEach(g=>{if(!groupDone(g))return;const r=rank(g);blocks(r).forEach(b=>{if(aberto('g'+g,r,b,r.length))b.forEach(x=>ind.add(x.i))})});
   if(complete())lists.forEach((l,k)=>{if(counts[k])blocks(l).forEach(b=>{if(aberto('r'+k,l,b,counts[k]))b.forEach(x=>ind.add(x.i))})});
   const q=lists.flatMap((l,k)=>l.slice(0,counts[k])).map(x=>x.i),fora=lists.flatMap((l,k)=>l.slice(counts[k])).map(x=>x.i);
@@ -4369,7 +4381,7 @@ function render(){GS_CACHE=null;
   if(view==='publica-vazia')h=`<section><h2>Liga Resenha</h2><p class="muted" style="margin-top:6px">${pInfo.erro?'Não foi possível carregar: '+esc(pInfo.erro):'Nenhuma temporada ou liga relâmpago para consultar no momento.'}</p><div class="panel-actions"><button class="pub" onclick="abrirConsulta()">Tentar de novo</button></div></section>`;
   if(view==='publica'){
     $('lifecycle').innerHTML=cabecalhoPublico();$('nav').style.display='none';$('nav').innerHTML='';
-    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='geral'?blocoRankingGeral():pSec==='superliga'?blocoSuperLiga():pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
+    h=pSec==='temporadas'?renderTemporadasPublicas():pSec==='geral'?blocoRankingGeral():pSec==='superliga'?blocoSuperLiga():pSec==='consolation'?blocoSuperLiga(true):pSec==='relampagos'?renderRelampagosPublicas():pSec==='rodada'?'<section><p class="muted">Nenhuma rodada para mostrar.</p></section>':renderInicioPublico();
   }
   if(view==='publica-temporada'){
     $('lifecycle').innerHTML=cabecalhoPublico(subCabecalho('Temporadas',esc(T.nome),`${T.inicio?'Início '+fmtData(T.inicio)+' • ':''}${T_STATUS[T.status]||esc(T.status)}`));

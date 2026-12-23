@@ -65,7 +65,7 @@ try {
   // empate na linha de corte: 1 jogo só no grupo C → 3º e 4º empatados
   check('Classificação: empate que cruza o corte fica 🟡', (await icones('C')) === '✅✅🟡🟡', await icones('C'));
   // todos os jogos: terceiros comparados entre os grupos
-  await ev(() => { for (let g = 0; g < 6; g++) { S.scores[g + '-0'] = [6, 0]; S.scores[g + '-1'] = [6, 1]; S.scores[g + '-2'] = [6, [4, 4, 3, 3, 2, 2][g]]; } render(); }); await espera(150);
+  await ev(() => { for (let g = 0; g < 6; g++) { S.scores[g + '-0'] = [6, 0]; S.scores[g + '-1'] = [6, 1]; S.scores[g + '-2'] = [6, [2, 3, 3, 4, 4, 5][g]]; } render(); }); await espera(150);
   const sit = await ev(() => { const s = situacaoClassificacao(), t = listsGeneral()[2].map((x) => s.get(x.i).st); return { t: t.join(), tot: [...s.values()].filter((x) => x.st === 'in').length, luta: [...s.values()].filter((x) => x.st === 'luta').length }; });
   check('todos os jogos feitos: 16 dentro e os 4 melhores terceiros marcados (ou empate avisado)', sit.luta > 0 || (sit.tot === 16 && sit.t === 'in,in,in,in,out,out'), JSON.stringify(sit));
   // resolve empates gerais que sobrarem e abre o mata-mata

@@ -174,7 +174,7 @@ function testePlacares(){
 function testeEmpates(){
   if(S.status!=='drawn'||!complete())return;
   S.breaks=S.breaks||{};
-  const resolver=(sc,list,lim)=>blocks(list).forEach(b=>{if(b.length>1&&list.indexOf(b[0])<lim&&order(sc,b).length<b.length-1)S.breaks[key(sc,b)]=b.map(x=>[Math.random(),x.i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1])});
+  const resolver=(sc,list,lim)=>blocks(list).forEach(b=>{if(list.indexOf(b[0])<lim&&faltaDesempate(sc,list,b))S.breaks[key(sc,b)]=b.map(x=>[Math.random(),x.i]).sort((x,y)=>x[0]-y[0]).map(x=>x[1])});
   groupIndexes().forEach(g=>{const r=rank(g);resolver('g'+g,r,r.length)});
   const c=FORMATS[capacity()].counts;listsGeneral().forEach((l,k)=>{if(c[k])resolver('r'+k,l,c[k])});
   persist([{tipo:'desempate',descricao:'Teste: empates resolvidos no sorteio'}]);render();
