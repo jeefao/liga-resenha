@@ -45,7 +45,7 @@ try {
   check('Painel: blocos com seta começam fechados', t.includes('Como funciona esta rodada') && await ev(() => [...document.querySelectorAll('#main details')].length >= 3 && [...document.querySelectorAll('#main details')].every((d) => !d.open)));
   await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200); t = await main();
   check('Painel: 20 atletas, 5 grupos, regra dos classificados', t.includes('20 atletas em 5 grupos de 4') && t.includes('3 melhores de cada grupo + melhor quarto'), t.slice(0, 800));
-  check('Painel: etapa 3 é especial e tem confronto direto e pontos', t.includes('Etapa especial') && t.includes('confronto direto') && t.includes('Pontos para o ranking:') && t.includes('12 / 10 / 7 / 5'), t.slice(0, 1500));
+  check('Painel: etapa 3 é especial e tem confronto direto e pontos', t.includes('Etapa especial') && t.includes('confronto direto') && t.includes('Pontos para o ranking:') && /1º\s*\+12\s*2º\s*\+10\s*3º\s*\+7\s*4º\s*\+5/.test(t), t.slice(0, 1500));
   await page.screenshot({ path: SAIDA + '/resumo-rodada-adm.png', fullPage: true });
   await ev(() => abrirLiga('e5')); await espera(500); await ev(() => { tab = 'Painel'; ['resumo', 'fluxo', 'inscritos'].forEach((k) => DOBRAS.add(k)); render(); }); await espera(200);
   t = await main();

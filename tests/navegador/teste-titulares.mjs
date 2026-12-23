@@ -73,8 +73,15 @@ try {
   check('Sua situação: Reserva, ainda sem jogar em 2027', await ev(() => { const v = document.querySelector('.rg-voce'); return !!v && v.classList.contains('rg-voce-reserva') && v.innerText.includes('Reserva') && v.innerText.includes('ainda não jogou') && !/domingo/i.test(v.innerText); }));
   await (await page.$('.ranking-geral')).screenshot({ path: SAIDA + '/titulares-ranking.png' });
   await ev(() => { RG_ANO = '2026'; render(); }); await espera(200);
-  check('2026 continua como exemplo, com o aviso', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('2026 é só um exemplo')));
+  check('2026 só para conhecimento, com o aviso', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('Dados reais de 2026, apenas para conhecimento')));
 
+  check('2026: 16 amarelos, 16 azuis (Super Consolation) logo depois, sem o lesionado', await ev(() => { const n = (c) => [...document.querySelectorAll('.rg-linha.' + c)].map((x) => x.querySelector('.rg-nome').innerText.trim()); const s = n('rg-super'), c = n('rg-cons'); return s.length === 16 && c.length === 16 && s[15] === 'Membro 16' && c[0] === 'Membro 17' && c[15] === 'Membro 32' && document.querySelector('.rg-legenda').innerText.includes('Super Consolation'); }));
+  const conta = await ev(() => { usarTemporada('t27'); T.regras = { etapas: 10, dobradas: [2], descartes: 1, especiais: [] }; const { R, linhas } = calcularRanking(); let n = 0, mata = 0, erro = '';
+    for (const x of linhas) for (const c of x.cel) if (c.det) { n++; const m = motivosEtapa(c.det, R.pontos), s = m.reduce((a, b) => a + b[1], 0); if (s !== c.det.total || s * c.mult !== c.valor || m.some((l) => l[0] === 'Outros pontos do grupo')) erro = x.nome + ' ' + s + '≠' + c.det.total; if (m.some((l) => l[0] === 'Final: campeão')) mata++; }
+    detalheAtletaTemporada(linhas[0].id); const t = document.querySelector('.det').innerText, larg = document.documentElement.scrollWidth <= innerWidth; fecharModal(); return { n, mata, erro, larg, dobro: t.includes('× 2 (vale o dobro)'), desc: t.includes('Descartada') }; });
+  const semPlacar = await ev(() => { const l = { ...TE[0], id: 'sp', dados: { ...TE[0].dados, finals: { ...TE[0].dados.finals, f: undefined } } }, R = regrasCompletas(T.regras), n = {}; for (const x of pontosDaEtapa(l, R).porId.values()) for (const [t] of motivosEtapa(x, R.pontos)) if (/^(Semi|Final)/.test(t)) n[t] = (n[t] || 0) + 1; return n; });
+  check('final sem placar: aguardando, nunca vice; semifinal com vencedor e perdedor', semPlacar['Final: aguardando o placar'] === 4 && !semPlacar['Final: vice'] && semPlacar['Semifinal: venceu'] === 4 && semPlacar['Semifinal: perdeu'] === 4, JSON.stringify(semPlacar));
+  check('detalhe do atleta: as linhas somam exatamente os pontos de cada etapa', conta.n >= 40 && conta.mata === 6 && !conta.erro && conta.dobro && conta.desc && conta.larg, JSON.stringify(conta));
   // ---------- consulta: Painel e Super Liga ----------
   await ev(() => { pSec = 'inicio'; escolherPainel('m3'); }); await espera(300);
   check('Painel: linha discreta "Titular • nº no Ranking Geral"', await ev(() => { const c = document.querySelector('.sit-chip'); return !!c && /Titular • \d+º no Ranking Geral/.test(c.innerText) && c.classList.contains('sit-titular'); }));

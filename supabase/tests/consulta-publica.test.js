@@ -24,7 +24,8 @@ async function cenario() {
   await um(`select public.criar_etapa($1, 1, $2, 'Etapa 1', '2027-01-10', $3) as r`, [t, e1, JSON.stringify(dados)]);
   await um(`select public.salvar_temporada($1, $2, p_dados => $3) as r`, [t, await versao(t), JSON.stringify({
     ajustes: [{ id: 'x', atleta_id: a2, etapa: 1, pontos: -5, motivo: 'atraso', em: '2027-01-10' }],
-    datas: { 2: '2027-02-07', x: '2027-01-01', 4: 'amanhã' }, segredo: 'nao' })]);
+    datas: { 2: '2027-02-07', x: '2027-01-01', 4: 'amanhã' }, segredo: 'nao',
+    desempates: [{ chave: '10|1', ordem: [a2, a1], em: '2027-01-11', nota: 'interna' }], desempates_geral: 'lixo' })]);
   return { t, a1, a2, fora, e1 };
 }
 const novaRelampago = async (nome, data) => {
@@ -43,7 +44,9 @@ describe('consulta pública', () => {
     const r = await consulta();
     expect(r.temporadas).toHaveLength(1);
     expect(r.temporadas[0]).toMatchObject({ id: t, nome: '4ª Temporada', status: 'andamento', regras: { especiais: [3] } });
-    expect(r.temporadas[0].dados).toEqual({ ajustes: [{ id: 'x', atleta_id: a2, etapa: 1, pontos: -5, motivo: 'atraso' }], datas: { 2: '2027-02-07' } });
+    expect(r.temporadas[0].dados).toEqual({ ajustes: [{ id: 'x', atleta_id: a2, etapa: 1, pontos: -5, motivo: 'atraso' }], datas: { 2: '2027-02-07' },
+      desempates: [{ chave: '10|1', ordem: [a2, a1], em: '2027-01-11' }], desempates_geral: [] });
+    expect(JSON.stringify(r)).not.toContain('interna');
     expect(r.etapas.map((e) => [e.id, e.temporada_id])).toEqual([[e1, t]]);
     expect(r.etapas[0].dados.names[0]).toBe('Ana Teste');
     expect(r.atletas).toEqual([{ id: a1, nome: 'Ana Teste', situacao: 'membro', lesionado: false }, { id: a2, nome: 'Bia Teste', situacao: 'membro', lesionado: false }]);

@@ -96,7 +96,7 @@ function criarServidorTeste(){
       const linha=l=>({id:l.id,nome:l.nome,data:l.data,status:l.status,etapa:l.etapa,temporada_id:l.temporada_id,etapa_numero:l.etapa_numero,participantes:l.participantes,versao:l.versao,atualizado_em:l.atualizado_em,excluida_em:null,dados:l.dados});
       const ls=Object.values(db.ligas).filter(l=>l.visivel&&!l.excluida_em),etapas=ls.filter(l=>vis.has(l.temporada_id)).sort((a,b)=>a.etapa_numero-b.etapa_numero).map(linha);
       const ids=new Set(etapas.flatMap(l=>[...(l.dados.ids||[]),...(l.dados.subs||[]).concat(l.dados.gsubs||[]).map(s=>s&&s.atleta&&s.atleta.id)]));
-      const temporadas=ts.map(t=>({id:t.id,nome:t.nome,inicio:t.inicio,status:t.status,regras:t.regras,dados:{ajustes:((t.dados||{}).ajustes||[]).map(x=>({id:x.id,atleta_id:x.atleta_id,etapa:x.etapa,pontos:x.pontos,motivo:x.motivo})),datas:(t.dados||{}).datas||{}}}));
+      const temporadas=ts.map(t=>({id:t.id,nome:t.nome,inicio:t.inicio,status:t.status,regras:t.regras,dados:{ajustes:((t.dados||{}).ajustes||[]).map(x=>({id:x.id,atleta_id:x.atleta_id,etapa:x.etapa,pontos:x.pontos,motivo:x.motivo})),datas:(t.dados||{}).datas||{},desempates:(t.dados||{}).desempates||[],desempates_geral:(t.dados||{}).desempates_geral||[]}}));
       temporadas.forEach(t=>t.dados.ajustes.forEach(x=>ids.add(x.atleta_id)));
       return {temporadas,etapas,relampagos:ls.filter(l=>!l.temporada_id&&l.status!=='arquivada').sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0,30).map(linha),
         atletas:Object.values(db.atletas).filter(a=>ids.has(a.id)||a.situacao!=='inativo').sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(a=>({id:a.id,nome:a.nome,situacao:a.situacao,lesionado:!!a.lesionado}))};

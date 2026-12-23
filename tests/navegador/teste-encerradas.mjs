@@ -44,11 +44,14 @@ try {
   await ev(() => irSecaoPublica('geral')); await espera(300);
   await ev(() => irSecaoPublica('superliga')); await espera(300);
   check('aba Super Liga depois de Ranking Geral, explica vaga, grupos, mata-mata e troféus', await ev(() => { const abas = [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join(); const t = document.querySelector('.super-liga').innerText; return abas.includes('Ranking Geral,Super Liga') && t.includes('16 primeiros') && document.querySelectorAll('.sl-grupo').length === 4 && document.querySelector('.sl-grupo').innerText.includes('1º') && t.includes('Semifinal 1') && t.includes('Final') && !t.includes('3º lugar') && t.includes('Campeões') && t.includes('Finalistas'); }));
+  await ev(() => [...document.querySelectorAll('.sl-troca button')].find((b) => b.innerText === 'Super Consolation').click()); await espera(150);
+  check('Super Consolation: 17º ao 32º, mesmo formato, sem premiação inventada', await ev(() => { const t = document.querySelector('.super-liga').innerText, g = document.querySelector('.sl-grupo').innerText; return t.includes('17º ao 32º') && ['17º', '21º', '25º', '29º'].every((x) => g.includes(x)) && t.includes('Semifinal 1') && !t.includes('troféu'); }));
+  await ev(() => { SLSEC = 'super'; render(); }); await espera(150);
   await (await page.$('.super-liga')).screenshot({ path: SAIDA + '/super-liga.png' });
   await ev(() => irSecaoPublica('geral')); await espera(300);
   check('ranking geral: começa fechado, só com os anos para escolher', await ev(() => !document.querySelector('.rg-linha') && [...document.querySelectorAll('.rg-anos button')].map((b) => b.textContent).join() === '2026' && document.querySelector('.ranking-geral').innerText.includes('Escolha o ano')));
   await ev(() => document.querySelector('.rg-anos button').click()); await espera(200);
-  check('ranking geral: 2026 avisa que é só exemplo e vale a partir de 2027', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('2026 é só um exemplo') && document.querySelector('.rg-exemplo').innerText.includes('2027')));
+  check('ranking geral: 2026 avisa que é só para conhecimento e vale a partir de 2027', await ev(() => document.querySelector('.rg-exemplo').innerText.includes('Dados reais de 2026, apenas para conhecimento') && document.querySelector('.rg-exemplo').innerText.includes('2027')));
   check('aba Ranking Geral depois de Relâmpagos, só com o ranking', (await ev(() => [...document.querySelectorAll('button.pub')].map((b) => b.textContent).join())).includes('Relâmpagos,Ranking Geral') && !(await txt()).includes('Temporadas encerradas'));
   const linhasRG = () => ev(() => [...document.querySelectorAll('.rg-linha')].map((r) => r.dataset.pos + '|' + r.querySelector('.rg-nome').innerText + '|' + r.querySelector('.rg-pts').innerText).join(';'));
   check('ranking geral: lista simples, sem pódio, soma as temporadas do ano', !(await ev(() => !!document.querySelector('.rg-p, .rg-medalha'))) && (await linhasRG()) === '1|Ana Teste|83;2|Beto Antigo|60', await linhasRG());
@@ -67,7 +70,7 @@ try {
   check('desempate 2: maior saldo', (await ordem([['TA', [[25, 20, 1, 3]]], ['TB', [[25, 20, 4, 3]]]])) === 'TB>TA');
   check('desempate 3: mais etapas', (await ordem([['TA', [[25, 20, 4, 3]]], ['TB', [[20, 10, 2, 2], [5, 10, 2, 1]]]])) === 'TB>TA');
   check('desempate 4: maior pontuação numa etapa', (await ordem([['TA', [[20, 10, 2, 2], [5, 10, 2, 1]]], ['TB', [[15, 10, 2, 2], [10, 10, 2, 1]]]])) === 'TA>TB');
-  check('desempate 5: tudo igual fica empatado com aviso de decisão manual', (await ordem([['TA', [[25, 20, 4, 3]]], ['TB', [[25, 20, 4, 3]]]])) === 'TA=TB*');
+  check('desempate 5: tudo igual fica empatado e a linha diz isso', (await ordem([['TA', [[25, 20, 4, 3]]], ['TB', [[25, 20, 4, 3]]]])) === 'TA=TB*');
   await ev(() => { const o = PUB.encerradas.find((t) => t.id === 'e1'); o.classificacao.linhas = o.__bk; delete o.__bk; render(); }); await espera(200);
   await ev(() => { PSIT = { ...(PSIT || {}), atleta_id: 'bb' }; render(); }); await espera(200);
   check('ranking geral: mostra a sua posição e quanto falta', await ev(() => { const v = document.querySelector('.rg-voce'); return !!v && /2º\s*de 2/.test(v.innerText) && v.innerText.includes('faltam 23 para o 1º'); }));
@@ -75,17 +78,17 @@ try {
   await (await page.$('.ranking-geral')).screenshot({ path: SAIDA + '/ranking-geral.png' });
   await ev(() => irSecaoPublica('temporadas')); await espera(300);
   check('mostra a mais recente primeiro, com regras', t.includes('3 rodadas • contam as 2 melhores • rodada 3 vale o dobro'));
-  check('tabela: 0 na falta, descartada apagada e total', await ev(() => { const l = [...document.querySelectorAll('.enc-tab tbody tr')]; return l.length === 2 && l[1].children[2].innerText === '0' && l[0].children[2].classList.contains('enc-desc') && l[0].querySelector('.enc-tot').innerText === '42'; }));
-  check('top 3 destacado', await ev(() => document.querySelector('.enc-tab tbody tr td').classList.contains('enc-top')));
+  check('tabela: 0 na falta, descartada apagada e total', await ev(() => { const l = [...document.querySelectorAll('.enc .rk-linha')], c = (x) => x.querySelectorAll('.rk-ets span'); return l.length === 2 && c(l[1])[0].querySelector('b').innerText === '0' && c(l[0])[0].classList.contains('rk-desc') && c(l[0])[2].classList.contains('rk-dob') && l[0].querySelector('.rg-pts').innerText === '42' && !document.querySelector('.enc table') && document.documentElement.scrollWidth <= innerWidth; }));
+  check('top 3 destacado', await ev(() => document.querySelector('.enc .rk-linha').classList.contains('rk-top') && ['Legenda', 'vale o dobro', 'Riscado', 'como na planilha'].every((x) => document.querySelector('.enc').innerText.includes(x))));
   await page.screenshot({ path: SAIDA + '/encerradas-pontos.png', fullPage: true });
   await ev(() => [...document.querySelectorAll('.enc-abas button')].find((b) => b.innerText === '1ª Temporada 2026').click()); await espera(200);
-  check('troca de temporada', (await ev(() => document.querySelector('.enc-tab tbody tr .enc-tot').innerText)) === '41');
+  check('troca de temporada', (await ev(() => document.querySelector('.enc .rk-linha .rg-pts').innerText)) === '41');
   await ev(() => [...document.querySelectorAll('.enc-abas button')].find((b) => b.innerText === 'Games e vitórias').click()); await espera(200);
   t = await txt();
-  check('games e vitórias: colunas e aviso do bônus', t.includes('Vit. + bônus') && t.includes('vitórias somadas aos bônus') && await ev(() => [...document.querySelectorAll('.enc-tab tbody tr')][1].innerText.replace(/\s+/g, ' ').trim() === '2 Beto Antigo 2 30 -2 4 30'));
+  check('games e vitórias: colunas e aviso do bônus', t.includes('Vit. + bônus') && t.includes('vitórias somadas aos bônus') && await ev(() => [...[...document.querySelectorAll('.enc .rk-linha')][1].querySelectorAll('.rk-nums b')].map((b) => b.innerText).join() === '2,30,-2,4'));
   await page.screenshot({ path: SAIDA + '/encerradas-numeros.png', fullPage: true });
   // painel do atleta (inativo, só com histórico)
-  await ev(() => [...document.querySelectorAll('.enc-tab a')].find((a) => a.innerText === 'Beto Antigo').click()); await espera(300);
+  await ev(() => [...document.querySelectorAll('.enc .rg-nome a')].find((a) => a.innerText === 'Beto Antigo').click()); await espera(300);
   await ev(() => { PANO = '2026'; DOBRAS.add('p-temp'); render(); }); await espera(200);
   t = await txt();
   check('painel: atleta inativo com histórico abre e mostra as temporadas', t.includes('Beto Antigo') && t.includes('Temporadas de 2026') && t.includes('2º lugar de 2 • 2 rodada(s) • 30 games • saldo -2 • 4 vit. + bônus'), t.slice(0, 1200));

@@ -307,7 +307,7 @@ export const MOCK = () => {
       const ts = Object.values(db.temporadas).filter((x) => ['andamento', 'encerrada'].includes(x.status) && x.visivel !== false).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
       const temporadas = ts.map((t) => ({ id: t.id, nome: t.nome, inicio: t.inicio, status: t.status, regras: t.regras, dados: {
         ajustes: ((t.dados || {}).ajustes || []).map((x) => ({ id: x.id, atleta_id: x.atleta_id, etapa: x.etapa, pontos: x.pontos, motivo: x.motivo })),
-        datas: Object.fromEntries(Object.entries((t.dados || {}).datas || {}).filter(([k, v]) => /^\d{1,3}$/.test(k) && /^\d{4}-\d{2}-\d{2}$/.test(v))) } }));
+        datas: Object.fromEntries(Object.entries((t.dados || {}).datas || {}).filter(([k, v]) => /^\d{1,3}$/.test(k) && /^\d{4}-\d{2}-\d{2}$/.test(v))), desempates: (t.dados || {}).desempates || [], desempates_geral: (t.dados || {}).desempates_geral || [] } }));
       const vis = new Set(ts.map((t) => t.id));
       const linha = (l) => ({ id: l.id, nome: l.nome, data: l.data, status: l.status, etapa: l.etapa, temporada_id: l.temporada_id || null, etapa_numero: l.etapa_numero || null, participantes: l.participantes, versao: l.versao, atualizado_em: l.atualizado_em, excluida_em: null, dados: l.dados });
       const etapas = Object.values(db.ligas).filter((l) => vis.has(l.temporada_id) && l.visivel !== false && !l.excluida_em).sort((x, y) => x.etapa_numero - y.etapa_numero).map(linha);

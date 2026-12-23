@@ -133,7 +133,7 @@ try {
   await ev(() => fecharModal());
   await page.screenshot({ path: SAIDA + '/ranking.png', fullPage: true });
   await ev(() => detalheAtletaTemporada('a0')); await espera(100);
-  check('detalhe do atleta', (await txt()).includes('3 vitória(s), 1 bônus 6×0, 1º lugar = 16'));
+  check('detalhe do atleta', /3 vitórias no grupo\s*\+3\s*1 vitória de 6×0 \(bônus\)\s*\+1\s*1º lugar no grupo\s*\+12/.test(await txt()), (await txt()).slice(-700));
   await ev(() => fecharModal());
   // início mostra temporada e não mostra etapas na lista de relâmpagos
   await ev(() => sairDaTemporada()); await espera(400);
