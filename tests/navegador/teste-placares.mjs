@@ -46,7 +46,7 @@ try {
   await page.screenshot({ path: SAIDA + '/placares-inicio.png', fullPage: true });
   await ev(() => abrirLiga('ls')); await espera(500);
   const abas = await ev(() => [...document.querySelectorAll('#nav button')].map((b) => b.innerText).join(','));
-  check('placares: só as abas Jogos, Classificação, Mata-mata e Chave', abas === 'Jogos,Classificação,Mata-mata,Chave', abas);
+  check('placares: só as abas Jogos, Grupos (presença), Classificação, Mata-mata e Chave', abas === 'Jogos,Grupos,Classificação,Mata-mata,Chave', abas);
   check('placares: sem Encerrar, Iniciar, Duplicar ou lixeira', !(await ev(() => !!document.querySelector('[onclick^="endLeague"],[onclick^="startLeague"],[onclick^="duplicarLiga"],[onclick^="moverParaLixeira"]'))));
   await page.type('[id="a0-0"]', '6'); await page.type('[id="b0-0"]', '3'); await espera(1500);
   check('placares: lança o placar e grava no servidor', JSON.stringify(await ev(() => __db.ligas.ls.dados.scores['0-0'])) === '[6,3]', JSON.stringify(await ev(() => __db.ligas.ls.dados.scores)) + ' ' + dialogos.join('|'));

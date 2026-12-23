@@ -1,4 +1,4 @@
-const APP_VERSION='7.31.1';
+const APP_VERSION='7.32.0';
 const SB_URL='https://frioxrtyffuotmmdmtxu.supabase.co';
 const SB_KEY='sb_publishable_NTpbYH-L6cZG2Zx3K2bcdQ_7U8JoTZi';
 // Modo de teste (só o dono): cópia do app neste aparelho; teste.js faz o papel do servidor e nada sai daqui.
@@ -77,6 +77,8 @@ function validarDados(x){
   d.ids=Array.isArray(x.ids)&&x.ids.length===d.names.length?x.ids.map(v=>typeof v==='string'&&v?v:null):d.names.map(()=>null);
   // suplentes da rodada (até 4): sobem para a lista quando alguém sai antes do sorteio
   if(Array.isArray(x.suplentes))d.suplentes=x.suplentes.filter(s=>s&&typeof s.nome==='string'&&s.nome.trim()).slice(0,SUP_MAX).map(s=>({nome:s.nome,id:typeof s.id==='string'&&s.id?s.id:null}));
+  // presença no local: chave de cada pessoa já marcada como presente
+  if(Array.isArray(x.presentes))d.presentes=[...new Set(x.presentes.filter(k=>typeof k==='string'&&k))].slice(0,80);
   // ordem dos cruzamentos das quartas ('antiga' = ligas que já tinham placar no mata-mata antes da troca)
   if(x.ordemChave==='antiga'||x.ordemChave==='planilha')d.ordemChave=x.ordemChave;
   // substituições no mata-mata (lesão) e W.O.
@@ -94,7 +96,7 @@ function comDados(d,fn){const old=S;S=d;try{return fn()}finally{S=old}}
 function etapaDe(d){return comDados(d,()=>{if(S.status==='draft')return 'cadastro';if(S.status==='started')return 'sorteio';if(S.status==='ended')return 'encerrada';return complete()?'mata_mata':'grupos'})}
 function statusDe(d){return d.status==='draft'?'preparacao':d.status==='ended'?'finalizada':'andamento'}
 function statusAtual(){const s=statusDe(S);return s==='finalizada'&&L&&L.status==='arquivada'?'arquivada':s}
-function dadosParaServidor(d=S){return JSON.parse(JSON.stringify({names:d.names,ids:d.ids||d.names.map(()=>null),scores:d.scores,finals:d.finals,breaks:d.breaks||{},drawn:!!d.drawn,status:d.status,...(d.ordemChave?{ordemChave:d.ordemChave}:{}),...(d.subs&&d.subs.length?{subs:d.subs}:{}),...(d.gsubs&&d.gsubs.length?{gsubs:d.gsubs}:{}),...(d.suplentes&&d.suplentes.length?{suplentes:d.suplentes}:{}),...(d.sorteioMata&&Object.keys(d.sorteioMata).length?{sorteioMata:d.sorteioMata}:{}),...(d.wo&&Object.keys(d.wo).length?{wo:d.wo}:{})}))}
+function dadosParaServidor(d=S){return JSON.parse(JSON.stringify({names:d.names,ids:d.ids||d.names.map(()=>null),scores:d.scores,finals:d.finals,breaks:d.breaks||{},drawn:!!d.drawn,status:d.status,...(d.ordemChave?{ordemChave:d.ordemChave}:{}),...(d.subs&&d.subs.length?{subs:d.subs}:{}),...(d.gsubs&&d.gsubs.length?{gsubs:d.gsubs}:{}),...(d.suplentes&&d.suplentes.length?{suplentes:d.suplentes}:{}),...(d.presentes&&d.presentes.length?{presentes:d.presentes}:{}),...(d.sorteioMata&&Object.keys(d.sorteioMata).length?{sorteioMata:d.sorteioMata}:{}),...(d.wo&&Object.keys(d.wo).length?{wo:d.wo}:{})}))}
 // Cruzamentos das quartas (índices das duplas D1..D8). Ordem da planilha:
 // Q1 = 1-2 x 15-16, Q2 = 5-6 x 11-12, Q3 = 7-8 x 9-10, Q4 = 3-4 x 13-14; Semi 1 = Q1 x Q2, Semi 2 = Q3 x Q4.
 // Ligas que já tinham placar no mata-mata antes da mudança continuam na ordem antiga.
@@ -333,8 +335,37 @@ function emOrdem(itens,sup){
   const o=x=>pagAtual()?pagLiga.ordem[chaveDe(x.i,sup)]:null;
   return itens.sort((a,b)=>{const x=o(a),y=o(b);return (x==null)-(y==null)||(x||0)-(y||0)||a.i-b.i});
 }
-const inscritosOrdem=()=>emOrdem(S.names.map((n,i)=>({n:String(n||'').trim(),i})).filter(x=>x.n),false);
-const suplentesOrdem=()=>emOrdem(sups().map((x,i)=>({n:String(x.nome||'').trim(),i})).filter(x=>x.n),true);
+// nas etapas, até o sorteio: titulares, depois reservas, depois convidados; dentro de cada grupo vale a ordem acima
+function porPrioridade(l,sup){
+  const tp=ordemPorTipo()?tiposGrupo():null;if(!tp)return l;
+  return l.map((x,k)=>({...x,k,tipo:tipoInscrito((sup?sups()[x.i].id:S.ids[x.i]),tp)})).sort((a,b)=>PESO_TIPO[a.tipo]-PESO_TIPO[b.tipo]||a.k-b.k);
+}
+const inscritosOrdem=()=>porPrioridade(emOrdem(S.names.map((n,i)=>({n:String(n||'').trim(),i})).filter(x=>x.n),false),false);
+const suplentesOrdem=()=>porPrioridade(emOrdem(sups().map((x,i)=>({n:String(x.nome||'').trim(),i})).filter(x=>x.n),true),true);
+/* Prioridade nas vagas da etapa: titular > reserva (e lesionado) > convidado. Relâmpago não usa. */
+const PESO_TIPO={titular:0,reserva:1,lesionado:1,convidado:2,outro:3};
+const TIPO_NOME={titular:'titular',reserva:'reserva',lesionado:'lesionado',convidado:'convidado',outro:'sem cadastro'};
+const ordemPorTipo=()=>!!(L&&L.temporada_id&&S&&!S.drawn);
+// id do atleta → situação no Ranking Geral; null enquanto os dados do grupo não carregam
+function tiposGrupo(){
+  const f=()=>{const g=[T,TE];try{return grupoSituacao(anoGrupoAdm()).por}finally{[T,TE]=g}};
+  return ehPublica()?(PUB?f():null):comGrupo(f);
+}
+function tipoInscrito(id,tp){
+  const x=id&&tp?tp.get(id):null;if(x&&x.tipo)return x.tipo;
+  const a=id&&atletaPorId(id);return !a?'outro':a.situacao==='convidado'?'convidado':'reserva';
+}
+// Quem fica com as n vagas. Já está na lista e pagou (ou é isento): vaga garantida. As outras vão por prioridade;
+// na mesma prioridade, quem já estava na lista fica, depois quem pagou antes, depois a ordem de chegada.
+function planoVagas(sel,sup,n,tp){
+  const it=[...sel.map(x=>[x,1]),...sup.map(x=>[x,0])].map(([x,lista],k)=>{
+    const ch=chavePag(x.nome,x.id),st=pagAtual()?pagLiga.st[ch]:null,pago=st==='pago'||st==='isento';
+    return {x,k,lista,pago,peso:PESO_TIPO[tipoInscrito(x.id,tp)],pg:pago?pagLiga.ordem[ch]||0:1e9}});
+  const cmp=(a,b)=>a.peso-b.peso||b.lista-a.lista||a.pg-b.pg||a.k-b.k,gar=x=>x.lista&&x.pago?0:1;
+  const ord=it.slice().sort((a,b)=>gar(a)-gar(b)||cmp(a,b)),dentro=new Set(ord.slice(0,n)),resto=ord.slice(n).sort((a,b)=>a.peso-b.peso||a.pg-b.pg||a.k-b.k);
+  const limpo=l=>l.map(({x})=>({nome:x.nome,id:x.id||null}));
+  return {sel:limpo(it.filter(x=>dentro.has(x))),sup:limpo(resto.slice(0,SUP_MAX)),fora:limpo(resto.slice(SUP_MAX))};
+}
 // blocos com seta: começam fechados ao entrar na liga e ficam como o usuário deixou
 let DOBRAS=new Set();
 const dobra=k=>`${DOBRAS.has(k)?' open':''} ontoggle="DOBRAS[this.open?'add':'delete']('${k}')"`;
@@ -406,7 +437,7 @@ function blocoMinhaClassificacao(sit){
   return box('luta','🟡 Você está na disputa por vaga',x.motivo==='empate'?`${onde}, empatado na linha de corte.${prov}`:`${onde} agora: ${n>1?`os ${n} melhores ${x.pos+1}º colocados passam`:`só o melhor ${x.pos+1}º colocado passa`}, comparando todos os grupos.${prov}`);
 }
 function entrarNaLiga(){
-  view='liga';if(ABERTA_DE!==L.id){DOBRAS=new Set();FASES={};GSEL=RSEL=null;ABERTA_DE=L.id}PAG_MSG='';carregarAtletas();carregarPagLiga(L.id);
+  view='liga';if(ABERTA_DE!==L.id){DOBRAS=new Set();FASES={};GSEL=RSEL=null;ABERTA_DE=L.id}PAG_MSG='';carregarAtletas();carregarPagLiga(L.id);if(S.status==='draft'||!S.drawn)carregarGrupoAdm();
   CONFRONTO_DIRETO=false;ESPECIAL=false;
   if(L.temporada_id){const t=(T&&T.id===L.temporada_id)?T:temporadas.find(x=>x.id===L.temporada_id);CONFRONTO_DIRETO=t?regrasCompletas(t.regras).confronto_direto:true;
     ESPECIAL=ehEspecial(L,t&&regrasCompletas(t.regras),S)}
@@ -446,10 +477,10 @@ const pode=a=>!!(meuAcesso&&meuAcesso.admin&&(meuAcesso.dono||(meuAcesso.permiss
 // administrador sem Ligas, Temporadas e Atletas não vê o painel de administração: só o que foi marcado (placares e/ou finanças)
 const ehRestrito=()=>!!(meuAcesso&&meuAcesso.admin&&!meuAcesso.dono&&!['ligas','temporadas','atletas'].some(a=>(meuAcesso.permissoes||[]).includes(a)));
 const soPlacar=()=>pode('placares')&&!pode('ligas');
-const tabsLiga=()=>soPlacar()?['Jogos','Classificação','Mata-mata','Chave']:tabs;
+const tabsLiga=()=>soPlacar()?['Jogos','Grupos','Classificação','Mata-mata','Chave']:tabs;
 // botões que gravam: função chamada no clique → permissão necessária ('dono' = só o dono)
 const ACAO_PERMISSAO={ligas:"mudarVisLiga criarLiga duplicarLiga mudarArquivo moverParaLixeira retirarDaLixeira restaurarVersao startLeague endLeague corrigirResultados setCapacity clearNames shuffle desfazerGrupoTela novoAtletaParaWO removerPosicao toggleAtleta novoAtletaNaLiga aplicarColarLista abrirColarLista vincularCadastro importarAntiga importarArquivo abrirNovaEtapa criarEtapa usarVersaoServidor manterMinhasAlteracoes",
-  placares:"sortearDuplasTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao",
+  placares:"marcarPresenca sortearDuplasTela confirmarDuplasManual abrirDuplasManual chooseTie resetTie digitarPlacar previaWO abrirWO confirmarWO previaSub abrirSubstituicao aplicarSubstituicao desfazerSubstituicao",
   temporadas:"mudarVisTemporada criarTemporada mudarStatusTemporada salvarRegras salvarRegTexto escolherRegPdf importarRegPdf removerRegPdf salvarDataPrevista adicionarAjuste removerAjuste",
   atletas:"abrirAtletaForm salvarAtletaForm",
   financeiro_lancar:"finAbrirLanc finSalvarLanc finExcluirLanc finBaixar finMarcar finValorPago finSalvarValorPago finCobrar finParar finValorRodada finSalvarAjustes finSalvarValorTemp finAbrirPremio finSalvarPremio finExcluirPremio finPagarPremio premLancar premConfirmar premMaisColocacao marcarPagInscrito",dono:"apagarDeVez esvaziarLixeira apagarAtleta apagarTemporada abrirUsuarios responderSenha exportarBackup"};
@@ -1112,7 +1143,7 @@ async function carregarGrupoAdm(){
     const [c,e,o]=await Promise.all([sb.rpc('consulta_publica'),sb.rpc('temporadas_encerradas'),sb.from('atletas').select('id,observacoes').eq('lesionado',true)]);
     if(c.error)throw c.error;const d=c.data||{};
     GADM={temporadas:d.temporadas||[],etapas:d.etapas||[],atletas:d.atletas||[],relampagos:d.relampagos||[],encerradas:e.error?[]:(e.data||[]),obs:new Map(((o&&!o.error&&o.data)||[]).map(x=>[x.id,x.observacoes]))};
-    if(view==='inicio')render();else rerenderAtletas();
+    if(view==='inicio')render();else if(view==='liga'&&S&&(tab==='Atletas'||tab==='Painel'))renderMantendoLista();else rerenderAtletas();
   }catch{GADM=null}finally{GADM_CARREGANDO=false}
 }
 function comGrupo(fn){if(!GADM)return null;const salvo=PUB,g=[T,TE];PUB=GADM;try{return fn()}finally{PUB=salvo;[T,TE]=g}}
@@ -1298,6 +1329,26 @@ function removerSuplente(k){
   if(S.status!=='draft'||!sups()[k])return;
   const x=S.suplentes.splice(k,1)[0];persist([{tipo:'cadastro',descricao:x.nome+' retirado dos suplentes'}]);renderMantendoLista();
 }
+// Lista cheia numa etapa: quem tem prioridade pode tomar a vaga de quem não pagou (sempre com confirmação)
+function incluirAtleta(a,verbo,cheio){
+  const sel=selecionados();
+  if(incluirNaSelecao(sel,a)!=='cheia')return definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' '+verbo+' na liga'}]);
+  const tp=ordemPorTipo()?tiposGrupo():null;
+  if(tp){
+    const p=planoVagas(sel,[...sups(),a],capacity(),tp),k=x=>chavePag(x.nome,x.id),tem=(l,x)=>l.some(y=>k(y)===k(x));
+    const entram=p.sel.filter(x=>!tem(sel,x)),descem=p.sup.filter(x=>tem(sel,x)),saem=p.fora;
+    if((entram.length||saem.length)&&!tem(saem,a)){
+      const l=(tit,v)=>v.length?tit+': '+v.map(x=>`${x.nome} (${TIPO_NOME[tipoInscrito(x.id,tp)]})`).join(', '):'';
+      const txt=[l('Entra na lista',entram),l('Passa para suplente',descem),l('Fica como suplente',tem(p.sup,a)?[a]:[]),l('Sai da lista',saem)].filter(Boolean);
+      if(confirm('Lista completa. Pela prioridade (titulares, reservas, convidados):\n\n'+txt.join('\n')+'\n\nConfirmar?')){
+        S.suplentes=p.sup;definirSelecao(p.sel,[{tipo:'cadastro',descricao:a.nome+' '+verbo+' pela prioridade. '+txt.join('. ')}]);PAG_MSG=txt.join(' • ')+'.';
+      }
+      return;
+    }
+  }
+  if(incluirSuplente(a)==='ok')persist([{tipo:'cadastro',descricao:a.nome+' '+verbo+' como suplente'}]);
+  else alert(cheio);
+}
 function toggleAtleta(id){
   if(S.status!=='draft')return;
   const a=atletaPorId(id);if(!a)return;
@@ -1305,9 +1356,7 @@ function toggleAtleta(id){
   if(ks>=0)return removerSuplente(ks);
   const k=sel.findIndex(x=>x.id===id);
   if(k>=0)retirarDaSelecao(sel,k,a.nome);
-  else if(incluirNaSelecao(sel,a)!=='cheia')definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' incluído na liga'}]);
-  else if(incluirSuplente(a)==='ok')persist([{tipo:'cadastro',descricao:a.nome+' incluído como suplente'}]);
-  else alert('A liga já tem '+capacity()+' atletas e '+SUP_MAX+' suplentes. Retire alguém ou aumente a quantidade.');
+  else incluirAtleta(a,'incluído','A liga já tem '+capacity()+' atletas e '+SUP_MAX+' suplentes. Retire alguém ou aumente a quantidade.');
   renderMantendoLista();
 }
 function removerPosicao(i){
@@ -1326,10 +1375,7 @@ function renderMantendoLista(){
 function novoAtletaNaLiga(nome=''){
   abrirAtletaForm(null,String(nome||'').trim(),a=>{
     if(view==='liga'&&S&&S.status==='draft'){
-      const sel=selecionados();
-      if(incluirNaSelecao(sel,a)!=='cheia')definirSelecao(sel,[{tipo:'cadastro',descricao:a.nome+' cadastrado e incluído na liga'}]);
-      else if(incluirSuplente(a)==='ok')persist([{tipo:'cadastro',descricao:a.nome+' cadastrado e incluído como suplente'}]);
-      else alert(a.nome+' foi cadastrado, mas a liga e os suplentes já estão completos.');
+      incluirAtleta(a,'cadastrado e incluído',a.nome+' foi cadastrado, mas a liga e os suplentes já estão completos.');
     }
     atlBuscaLiga='';render();
   });
@@ -1337,9 +1383,11 @@ function novoAtletaNaLiga(nome=''){
 function listaSelecaoHtml(){
   if(!atletas.length)return `<p class="muted">${atletasInfo.carregando?'Carregando cadastro…':'Cadastro vazio. Use "+ Novo atleta" ou "Colar lista".'}</p>`;
   const b=normNome(atlBuscaLiga),cheia=selecionados().length>=capacity()&&sups().length>=SUP_MAX,sid=new Set(sups().map(x=>x.id).filter(Boolean)),ids=new Set([...S.ids.filter(Boolean),...sid]);
+  const tp=tiposGrupo(),peso=id=>PESO_TIPO[tipoInscrito(id,tp)],pior=cheia&&tp&&ordemPorTipo()?Math.max(-1,...[...selecionados(),...sups()].filter(x=>!pagAtual()||!['pago','isento'].includes(pagLiga.st[chavePag(x.nome,x.id)])).map(x=>peso(x.id))):-1;
+  const tag=a=>tagTipo(tp?tipoInscrito(a.id,tp):a.situacao==='convidado'?'convidado':'');
   const l=atletas.filter(a=>(a.situacao!=='inativo'||ids.has(a.id))&&(!b||normNome(a.nome+' '+(a.apelido||'')).includes(b)));
   if(!l.length)return `<p class="muted">Nenhum atleta encontrado.</p>${b?`<div class="panel-actions"><button class="secondary" onclick="novoAtletaNaLiga(atlBuscaLiga)">Cadastrar “${esc(atlBuscaLiga.trim())}”</button></div>`:''}`;
-  return '<div class="sel-list">'+l.map(a=>{const on=ids.has(a.id);return `<label class="sel-item${on?' on':''}"><input type="checkbox" ${on?'checked':''} ${!on&&cheia?'disabled':''} onchange="toggleAtleta('${a.id}')"><span>${esc(a.nome)}${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}${a.situacao==='convidado'?' <span class="chip at-convidado">convidado</span>':''}${sid.has(a.id)?' <span class="chip pg-isento">suplente</span>':''}</span></label>`}).join('')+'</div>';
+  return '<div class="sel-list">'+l.map(a=>{const on=ids.has(a.id);return `<label class="sel-item${on?' on':''}"><input type="checkbox" ${on?'checked':''} ${!on&&cheia&&peso(a.id)>=pior?'disabled':''} onchange="toggleAtleta('${a.id}')"><span>${esc(a.nome)}${a.apelido?` <span class="muted">(${esc(a.apelido)})</span>`:''}${a.situacao==='inativo'?'':tag(a)}${sid.has(a.id)?' <span class="chip pg-isento">suplente</span>':''}</span></label>`}).join('')+'</div>';
 }
 function renderAtletasLiga(){
   const draft=S.status==='draft',sel=selecionados(),n=capacity(),semVinculo=sel.filter(x=>!x.id).length;
@@ -1383,11 +1431,14 @@ async function aplicarColarLista(){
       data.filter(Boolean).forEach(atualizarAtletaLocal);
     }
     const sel=selecionados(),fora=[];let n=0;
-    let ns=0;
-    for(const linha of linhas){const a=acharAtleta(linha,true);if(!a||sups().some(x=>x.id===a.id))continue;const r=incluirNaSelecao(sel,a);if(r==='ok'||r==='vinculado')n++;else if(r==='cheia'){const q=incluirSuplente(a);if(q==='ok')ns++;else if(q==='cheia')fora.push(a.nome)}}
+    let ns=0;const tpC=ordemPorTipo()?tiposGrupo():null,extra=[];
+    for(const linha of linhas){const a=acharAtleta(linha,true);if(!a||sups().some(x=>x.id===a.id))continue;const r=incluirNaSelecao(sel,a);if(r==='ok'||r==='vinculado')n++;else if(r==='cheia'&&tpC){extra.push(a)}else if(r==='cheia'){const q=incluirSuplente(a);if(q==='ok')ns++;else if(q==='cheia')fora.push(a.nome)}}
+    if(extra.length){ // passou das vagas numa etapa: a prioridade decide quem entra
+      const p=planoVagas(sel,[...sups(),...extra],capacity(),tpC);ns=p.sup.length;S.suplentes=p.sup;sel.splice(0,sel.length,...p.sel);fora.push(...p.fora.map(x=>x.nome));
+    }
     if(n||ns)definirSelecao(sel,[{tipo:'cadastro',descricao:n+' atleta(s) incluídos por lista colada'+(ns?' e '+ns+' como suplente(s)':'')}]);
     fecharModal();render();
-    if(ns||fora.length)alert((ns?'A liga ficou completa. '+ns+' entraram como suplentes.':'')+(fora.length?(ns?'\n\n':'')+'Liga e suplentes completos. Não entraram: '+fora.join(', '):''));
+    if(ns||fora.length)alert((ns?'A liga ficou completa. '+(extra.length?'As vagas foram preenchidas pela prioridade (titulares, reservas, convidados); '+ns+' ficaram como suplentes.':ns+' entraram como suplentes.'):'')+(fora.length?(ns?'\n\n':'')+'Liga e suplentes completos. Ficaram fora: '+fora.join(', '):''));
   }catch(e){$('clMsg').textContent='Nada foi alterado: '+traduzErro(e);$('clBtn').disabled=false}
 }
 async function vincularCadastro(){
@@ -2076,7 +2127,7 @@ function premiacaoPublica(){
 }
 function atletasPublicos(){
   {const PAG={pago:['pg-ok','Pagamento Confirmado'],pendente:['pg-falta','Falta Pagamento'],isento:['pg-isento','Isento']},li=(n,st,eu)=>{const p=PAG[st];return `<li${eu?' class="li-eu"':''}><span>${eu?`<span class="eu">${esc(n)}</span>`:esc(n)}</span>${p?` <span class="chip ${p[0]}">${p[1]}</span>`:''}</li>`};
-    return `<section><h2>Atletas confirmados</h2>${S.drawn?'':'<p class="muted">Grupos ainda não sorteados.</p>'}<ol class="lista-insc" style="margin-top:8px">${inscritosOrdem().map(({n,i})=>li(n,pagDe(i),ehEu(i))).join('')}</ol>${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i),!!(PSIT&&PSIT.atleta_id&&sups()[i].id===PSIT.atleta_id))).join('')}</ol>`:''}</section>`}
+    return `<section><h2>Atletas confirmados</h2>${S.drawn?'':'<p class="muted">Grupos ainda não sorteados.</p>'}${(o=>{const f=(l,ini)=>`<ol class="lista-insc" start="${ini}" style="margin-top:8px">${l.map(({n,i})=>li(n,pagDe(i),ehEu(i))).join('')}</ol>`;return o.some(x=>x.tipo)?gruposInscritos(o).map(([t,l])=>`<h3 style="margin-top:14px">${t}</h3>${f(l,l[0].pos+1)}`).join(''):f(o,1)})(inscritosOrdem())}${sups().length?`<h3 style="margin-top:14px">Suplentes</h3><p class="muted">Sobem para a lista, nesta ordem, se alguém sair.</p><ol class="lista-insc" style="margin-top:8px">${suplentesOrdem().map(({n,i})=>li(n,pagSup(i),!!(PSIT&&PSIT.atleta_id&&sups()[i].id===PSIT.atleta_id))).join('')}</ol>`:''}</section>`}
 }
 function renderEtapaPublicaConteudo(){
   if(tab==='Grupos')return renderGroups();
@@ -2977,12 +3028,14 @@ if(S.status!=='draft'||!SIZES.includes(n)){
 el.value=String(capacity());return;
 }
 if(n===capacity())return;
-let sel=selecionados();
-const sobra=sel.slice(n),fora=[...sobra,...sups()].slice(SUP_MAX).map(x=>x.nome);
-if(sobra.length&&!confirm('A liga fica com os primeiros '+n+' atletas; os outros '+sobra.length+' vão para os suplentes.'+(fora.length?'\n\nSaem da lista (passa de '+SUP_MAX+' suplentes): '+fora.join(', '):'')+'\n\nContinuar?')){
+let sel=selecionados(),sp=sups();
+const tpQ=ordemPorTipo()?tiposGrupo():null;
+if(tpQ&&sel.length>n){const p=planoVagas(sel,[],n,tpQ),fica=new Set(p.sel.map(x=>chavePag(x.nome,x.id)));sel=[...p.sel,...sel.filter(x=>!fica.has(chavePag(x.nome,x.id)))];const pe=x=>PESO_TIPO[tipoInscrito(x.id,tpQ)];sp=[...sel.slice(n),...sp].sort((a,b)=>pe(a)-pe(b));}
+const sobra=sel.slice(n),fila=tpQ&&sobra.length?sp:[...sobra,...sp],fora=fila.slice(SUP_MAX).map(x=>x.nome);
+if(sobra.length&&!confirm('A liga fica com '+(tpQ?n+' atletas, pela prioridade (titulares, reservas, convidados)':'os primeiros '+n+' atletas')+'; os outros '+sobra.length+' vão para os suplentes.'+(fora.length?'\n\nSaem da lista (passa de '+SUP_MAX+' suplentes): '+fora.join(', '):'')+'\n\nContinuar?')){
 el.value=String(capacity());return;
 }
-S.suplentes=[...sobra.map(x=>({nome:x.nome,id:x.id||null})),...sups()];sel=sel.slice(0,n);
+S.suplentes=fila.map(x=>({nome:x.nome,id:x.id||null}));sel=sel.slice(0,n);
 const ev=[{tipo:'configuracao',descricao:'Quantidade de atletas alterada para '+n}];
 S.names=Array(n).fill('');subirSuplentes(sel,ev);S.suplentes.splice(SUP_MAX);
 S.names=Array.from({length:n},(_,i)=>sel[i]?sel[i].nome:'');
@@ -3323,13 +3376,21 @@ function tagPagamento(p,i,sup){
   const t={pago:['pg-ok','Pago'],isento:['pg-isento','Isento'],pendente:['pg-falta','Falta pagamento']}[p];
   return ` <span class="chip ${t[0]}">${t[1]}</span>`;
 }
+// [título, inscritos] de cada grupo com alguém; pos = lugar na lista toda
+function gruposInscritos(ord){
+  const l=ord.map((x,pos)=>({...x,pos}));
+  return [['Titulares',['titular']],['Reservas',['reserva','lesionado']],['Convidados',['convidado']],['Sem cadastro',['outro']]].map(([t,ts])=>[t,l.filter(x=>ts.includes(x.tipo))]).filter(([,v])=>v.length);
+}
+const tagTipo=t=>t?` <span class="chip at-${t==='titular'?'membro':t}">${TIPO_NOME[t]}</span>`:'';
 function linhaInscrito(x,rotulo,sup){
   const p=sup?pagSup(x.i):pagDe(x.i),h=pagAtual()&&pagLiga.hora[chaveDe(x.i,sup)];
-  return `<div>${rotulo} • <span class="name">${esc(x.n)}</span>${tagPagamento(p,x.i,sup)}${h&&p!=='pendente'?` <span class="muted pg-hora" title="hora do pagamento">${fmtHoraSeg(h)}</span>`:''}</div>`;
+  return `<div>${rotulo} • <span class="name">${esc(x.n)}</span>${sup||x.tipo==='lesionado'?tagTipo(x.tipo):''}${tagPagamento(p,x.i,sup)}${h&&p!=='pendente'?` <span class="muted pg-hora" title="hora do pagamento">${fmtHoraSeg(h)}</span>`:''}</div>`;
 }
 function listaInscritosPainel(){
   const ord=inscritosOrdem(),vagos=S.names.length-ord.length,su=suplentesOrdem(),draft=S.status==='draft';
-  let h=`<div class="list-card inscritos" style="margin-top:10px">${ord.map((x,k)=>linhaInscrito(x,String(k+1).padStart(2,'0'),false)).join('')}${Array.from({length:vagos},(_,k)=>`<div>${String(ord.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')}</div>`;
+  const lin=(x,k)=>linhaInscrito(x,String(k+1).padStart(2,'0'),false),porTipo=ord.some(x=>x.tipo);
+  let h=porTipo?'<p class="muted" style="margin-top:10px">Prioridade nas vagas: titulares, reservas e convidados. Dentro de cada grupo, vale a ordem do pagamento.</p>'+gruposInscritos(ord).map(([tit,l])=>`<h3 style="margin-top:12px">${tit} (${l.length})</h3><div class="list-card inscritos" style="margin-top:6px">${l.map(x=>lin(x,x.pos)).join('')}</div>`).join(''):'';
+  if(!porTipo||vagos)h+=`${porTipo?`<h3 style="margin-top:12px">Vagas (${vagos})</h3>`:''}<div class="list-card inscritos" style="margin-top:${porTipo?6:10}px">${porTipo?'':ord.map(lin).join('')}${Array.from({length:vagos},(_,k)=>`<div>${String(ord.length+k+1).padStart(2,'0')} • <span class="muted">(vago)</span></div>`).join('')}</div>`;
   if(!draft&&!su.length)return h;
   h+=`<h3 style="margin-top:12px">Suplentes (${su.length}/${SUP_MAX})</h3><div class="list-card inscritos" style="margin-top:6px">${su.map((x,k)=>linhaInscrito(x,'S'+(k+1),true)).join('')}${draft?Array.from({length:SUP_MAX-su.length},(_,k)=>`<div>S${su.length+k+1} • <span class="muted">(vago)</span></div>`).join(''):''}</div>`;
   if(draft)h+=`<p class="muted" style="margin-top:6px">${vagos?'Quando a lista completar, quem':'Lista completa: quem'} você marcar na aba Atletas entra como suplente. Ao retirar alguém da lista, o 1º suplente sobe.</p>`;
@@ -3404,11 +3465,41 @@ async function marcarPagInscrito(i,st,sup){
   finally{ocupado=false}
   await carregarPagLiga(id);if(L&&L.id===id)render();
 }
+/* ---------- Presença no local (dia da liga): por pessoa, então acompanha as trocas de atleta ---------- */
+const chavePresenca=i=>chavePag(rawName(i),idDe(i));
+const presente=i=>(S.presentes||[]).includes(chavePresenca(i));
+// quem joga a próxima partida do grupo (já com os substitutos)
+function emQuadra(g){const m=games(g)[Math.min(jogoLivreDoGrupo(g),2)];return [...m.a,...m.b].sort((a,b)=>a-b)}
+const faltamNoGrupo=g=>emQuadra(g).filter(i=>!presente(i));
+const grupoPronto=g=>!faltamNoGrupo(g).length;
+function marcarPresenca(i){
+  if(!podeLancarGrupo())return;
+  const k=chavePresenca(i),p=S.presentes||[];
+  S.presentes=p.includes(k)?p.filter(x=>x!==k):[...p,k];
+  persist();render();
+}
+function verJogosDoGrupo(g){GSEL=g;tab='Jogos';render()}
+function resumoPresenca(){
+  if(ehPublica()||!podeLancarGrupo())return '';
+  const gs=groupIndexes(),todos=gs.flatMap(emQuadra),prontos=gs.filter(grupoPronto);
+  return `<section><h2>Presença</h2><p class="muted">Toque no nome de quem já chegou. Com os 4 presentes, o grupo pode começar.</p><div class="chips-linha"><span class="chip pg-isento">${todos.filter(presente).length} de ${todos.length} presentes</span><span class="chip ${prontos.length?'pg-ok':'pg-falta'}">${prontos.length?'Prontos: '+prontos.map(g=>'ABCDEFGH'[g]).join(', '):'Nenhum grupo pronto'}</span></div></section>`;
+}
+function grupoComPresenca(g){
+  const q=emQuadra(g),n=q.filter(presente).length;
+  return `<section><div class="row" style="justify-content:space-between;align-items:center"><h3>Grupo ${'ABCDEFGH'[g]}</h3><span class="chip ${n===4?'pg-ok':'pg-falta'}">${n===4?'Todos presentes':n+' de 4'}</span></div>${avisosSubGrupo(g)}<div class="presenca">${q.map(i=>`<button class="pres${presente(i)?' on':''}" aria-pressed="${presente(i)}" onclick="marcarPresenca(${i})"><span class="pres-x">${presente(i)?'✓':''}</span><span class="name">${name(i)}</span><small>${presente(i)?'presente':'não chegou'}</small></button>`).join('')}</div>${n===4?`<button style="margin-top:10px" onclick="verJogosDoGrupo(${g})">Ir para os jogos do Grupo ${'ABCDEFGH'[g]}</button>`:''}</section>`;
+}
+// aba Jogos: diz se o grupo já pode começar (só aviso, não trava o placar)
+function avisoPresenca(g){
+  if(ehPublica()||!podeLancarGrupo()||groupDone(g)||!(S.presentes||[]).length)return '';
+  const f=faltamNoGrupo(g);
+  return `<p class="pres-aviso${f.length?'':' ok'}">${f.length?'Falta chegar: '+f.map(i=>esc(rawName(i))).join(', '):'✓ Todos presentes'}</p>`;
+}
 function renderGroups(){
-  let h=ehPublica()?'':`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p>${podeLiberarSorteio()?`<div class="panel-actions" style="margin-top:6px"><button class="ghost mini" onclick="liberarSorteio()">🔓 Liberar novo sorteio</button></div><p class="muted" style="font-size:12px">Só antes de lançar placares. Pede justificativa, que fica no histórico.</p>`:''}</section>`;
+  let h=ehPublica()||soPlacar()?'':`<section><h2>Grupos</h2><p class="muted">Para evitar sorteios acidentais, o sistema só libera o sorteio após iniciar a liga. Depois de sortear, o sorteio fica travado.</p><div class="panel-actions"><button onclick="shuffle()" ${S.status!=='started'||S.drawn?'disabled':''}>${S.drawn?'Sorteio realizado — bloqueado':'Sortear grupos'}</button><button class="secondary" onclick="tab='Jogos';render()" ${!S.drawn?'disabled':''}>Ir para jogos</button></div><p class="muted" style="margin-top:10px">${S.drawn?'Sorteio concluído.':'Os grupos aparecem aqui depois do sorteio.'}</p>${podeLiberarSorteio()?`<div class="panel-actions" style="margin-top:6px"><button class="ghost mini" onclick="liberarSorteio()">🔓 Liberar novo sorteio</button></div><p class="muted" style="font-size:12px">Só antes de lançar placares. Pede justificativa, que fica no histórico.</p>`:''}</section>`;
   if(!S.drawn)return h;
-  h+=botoesGrupos();
-  for(const g of groupIndexes())if(mostraSel('g',g))h+=`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3><div class="group-list" style="margin-top:8px">${group(g).map((i,pos)=>`<div>${pos+1}. <span class="name">${name(i)}</span></div>`).join('')}</div></section>`;
+  const pres=!ehPublica()&&podeLancarGrupo();
+  h+=resumoPresenca()+botoesGrupos(g=>pres&&grupoPronto(g)?' ✓':'');
+  for(const g of groupIndexes())if(mostraSel('g',g))h+=pres?grupoComPresenca(g):`<section><h3>Grupo ${'ABCDEFGH'[g]}</h3><div class="group-list" style="margin-top:8px">${group(g).map((i,pos)=>`<div>${pos+1}. <span class="name">${name(i)}</span></div>`).join('')}</div></section>`;
   return h;
 }
 // Avisos de substituto no grupo, com Desfazer enquanto os jogos dele não têm placar
@@ -3422,7 +3513,7 @@ function renderGroupGames(){
   if(!S.drawn)return `<section><h2>Jogos</h2><p class="muted">Realize o sorteio na aba Grupos antes de lançar os placares.</p><div class="panel-actions"><button onclick="tab='Grupos';render()">Ir para grupos</button></div></section>`;
   let h=ehPublica()?'':`<section><h2>Jogos de grupos</h2><p class="muted">${totalGroupGames()}/${groupGameCount()} jogos concluídos. Informe dois placares inteiros diferentes. Não existe empate no jogo.</p></section>`;
   h+=botoesGrupos(g=>groupDone(g)?' ✓':'');
-  for(const g of groupIndexes())if(mostraSel('g',g))h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h3>Grupo ${'ABCDEFGH'[g]}</h3>${!ehPublica()&&podeLancarGrupo()&&jogoLivreDoGrupo(g)<3?`<button class="ghost" style="padding:6px 10px;font-size:13px;min-height:0" onclick="abrirSubstituir(${g})">↺ Substituir</button>`:''}</div>${avisosSubGrupo(g)}<div class="round-stack" style="margin-top:10px">${games(g).map((m,i)=>scorecard(m,'scores','') ).join('')}</div></section>`;
+  for(const g of groupIndexes())if(mostraSel('g',g))h+=`<section><div class="row" style="justify-content:space-between;align-items:center"><h3>Grupo ${'ABCDEFGH'[g]}</h3>${!ehPublica()&&podeLancarGrupo()&&jogoLivreDoGrupo(g)<3?`<button class="ghost" style="padding:6px 10px;font-size:13px;min-height:0" onclick="abrirSubstituir(${g})">↺ Substituir</button>`:''}</div>${avisosSubGrupo(g)}${avisoPresenca(g)}<div class="round-stack" style="margin-top:10px">${games(g).map((m,i)=>scorecard(m,'scores','') ).join('')}</div></section>`;
   return h;
 }
 function renderClassification(){
